@@ -62,8 +62,9 @@ try{
     Near $sh.Range('G2').Value2 1 "$mode $m morning meal"
     Near $sh.Range('H2').Value2 1 "$mode $m evening meal"
     Near $sh.Range('F'+$sum).Value2 (75/24) "$mode $m raw hours"
-    Near $sh.Range('M17').Value2 ($hourCap/24) "$mode $m applied cap"
-    Near $sh.Range('M18').Value2 ($hourCap/24) "$mode $m accepted hours"
+    $capRow=if($m%3 -eq 0){17}else{1}
+    Near $sh.Range('M'+$capRow).Value2 ($hourCap/24) "$mode $m applied cap"
+    Near $sh.Range('M'+($capRow+1)).Value2 ($hourCap/24) "$mode $m accepted hours"
     Near $sh.Range('F'+($sum+2)).Value2 ((75-$hourCap)/24) "$mode $m unrecognized hours"
     Near $sh.Range('H'+$sum).Value2 $mealAccepted "$mode $m accepted meals"
     Near $sh.Range('H'+($sum+2)).Value2 (50-$mealAccepted) "$mode $m rejected meals"
