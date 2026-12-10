@@ -94,21 +94,24 @@ def main():
             need("J1:J1048576" in sqrefs,f"{m}-meal-shop-dropdown-shifted")
             # Every calendar month must apply *both* ceilings for non-field
             # staff and the ordinary monthly ceiling for field staff.
-            cap=formula(d.get("M17"))
-            consumed=formula(d.get("M18"))
+            caprow=17 if m%3==0 else 1
+            cap=formula(d.get(f"M{caprow}"))
+            consumed=formula(d.get(f"M{caprow+1}"))
+            if m%3:
+                need(all(not content(d.get(a),shared) and not formula(d.get(a)) for a in ("L17","M17","L18","M18")),f"{m}-old-summary-cleared")
             need('IF(설정!$B$10="현업"' in cap,f"{m}-field-duty-mode-switch")
             need("설정!$B$3" in cap and "설정!$B$8" in cap and "MIN(" in cap,f"{m}-monthly-and-quarterly-both-limits")
-            need(consumed==f"MIN(MAX(0,F{summary}),M17)",f"{m}-recognized-min-of-month-total-and-applied-cap")
-            need(formula(d.get(f"F{summary+1}"))==f"MAX(0,$M$17-F{summary})",f"{m}-monthly-under-combined-cap")
-            need(formula(d.get(f"F{summary+2}"))==f"MAX(0,F{summary}-$M$17)",f"{m}-monthly-over-combined-cap")
-            need(content(d["L17"],shared)=="월상한시간",f"{m}-applied-cap-caption")
-            need(content(d["L18"],shared)=="월인정시간",f"{m}-monthly-recognized-caption")
+            need(consumed==f"MIN(MAX(0,F{summary}),M{caprow})",f"{m}-recognized-min-of-month-total-and-applied-cap")
+            need(formula(d.get(f"F{summary+1}"))==f"MAX(0,$M${caprow}-F{summary})",f"{m}-monthly-under-combined-cap")
+            need(formula(d.get(f"F{summary+2}"))==f"MAX(0,F{summary}-$M${caprow})",f"{m}-monthly-over-combined-cap")
+            need(content(d[f"L{caprow}"],shared)=="월상한시간",f"{m}-applied-cap-caption")
+            need(content(d[f"L{caprow+1}"],shared)=="월인정시간",f"{m}-monthly-recognized-caption")
             start=((m-1)//3)*3+1
             for previous in range(start,m):
-                need(f"'{previous}월'!$M$18" in cap,f"{m}-quarter-balance-uses-recognized-month-{previous}")
+                need(f"'{previous}월'!$M${18 if previous%3==0 else 2}" in cap,f"{m}-quarter-balance-uses-recognized-month-{previous}")
             # Never subtract the current month or a future month's recognition.
             for nextmonth in range(m,min(start+3,13)):
-                need(f"'{nextmonth}월'!$M$18" not in cap,f"{m}-no-current-or-future-quarter-dependency-{nextmonth}")
+                need(f"'{nextmonth}월'!$M${18 if nextmonth%3==0 else 2}" not in cap,f"{m}-no-current-or-future-quarter-dependency-{nextmonth}")
             if m in (3,6,9,12):
                 previous=[f"{n}월" for n in range(m-2,m+1)]
                 need("설정!$B$8" in formula(d["M1"]),f"{m}-hours-quarter-cap-preserved")
@@ -117,7 +120,7 @@ def main():
                 # Quarter panel must use each month's capped recognition
                 # rather than raw daily input totals, including first and second month.
                 for pidx,ref_month in enumerate(range(m-2,m+1),start=2):
-                    expected='IF(설정!$B$10="현업","",' + f"'{ref_month}월'!$M$18)"
+                    expected='IF(설정!$B$10="현업","",' + f"'{ref_month}월'!$M${18 if ref_month%3==0 else 2})"
                     need(formula(d[f"M{pidx}"])==expected,
                          f"{m}-quarter-counts-recognized-month-{ref_month}")
                 need("설정!$B$10" in formula(d["M16"]) and content(d["L16"],shared)=="분기초근 적용",f"{m}-inactive-indicator")
