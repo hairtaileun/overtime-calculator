@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Read-only audit of the 2026-12-10 native Excel v3.3 release."""
-import hashlib, zipfile
+import hashlib, zipfile, re
 from xml.etree import ElementTree as ET
 from pathlib import Path
 
@@ -11,8 +11,47 @@ EXPECTED_SHA="b4be2858f9bdd91cd620f5e90ac99c6b746dd15bb656346cb6dfe7c13cf36cec"
 def need(x,msg):
     if not x: raise AssertionError(msg)
     print("V33_AUDIT_PASS",msg)
+def coord(a):
+    m=re.fullmatch(r"([A-Z]{1,3})([1-9][0-9]*)",a)
+    if not m: raise ValueError(a)
+    n=0
+    for k in m[1]: n=n*26+ord(k)-64
+    return n,int(m[2])
+def colname(n):
+    if not 1<=n<=16384: raise ValueError(n)
+    s=""
+    while n:
+        n,r=divmod(n-1,26);s=chr(65+r)+s
+    return s
+# Quoted text and quoted worksheet names are opaque. Reference tokens
+# adjacent to a function opening parenthesis or sheet delimiter are not cells.
+ref_token=re.compile(r'"(?:[^"]|"")*"|\'(?:[^\']|\'\')*\'|(?<![\w.$])(\$?)([A-Z]{1,3})(\$?)([1-9][0-9]*)(?![\w.!]|\s*\()')
+def translate_shared(f,source,target):
+    x,y=coord(source);xx,yy=coord(target)
+    def shift(m):
+        if m[1] is None: return m[0]
+        a,b=coord(m[2]+m[4])
+        if a>16384 or b>1048576: return m[0]
+        a+=0 if m[1] else xx-x
+        b+=0 if m[3] else yy-y
+        if not 1<=b<=1048576: raise ValueError("shared formula row out of range")
+        return m[1]+colname(a)+m[3]+str(b)
+    return ref_token.sub(shift,f)
 def cells(doc):
-    return {c.attrib['r']:c for c in doc.findall(".//x:sheetData/x:row/x:c",NS)}
+    result={c.attrib['r']:c for c in doc.findall(".//x:sheetData/x:row/x:c",NS)}
+    masters={}
+    for addr,c in result.items():
+        f=c.find("x:f",NS)
+        if f is not None and f.get("t")=="shared" and f.text:
+            key=f.attrib["si"]
+            if key in masters: raise ValueError("duplicate shared formula master")
+            masters[key]=(addr,f.text)
+    for addr,c in result.items():
+        f=c.find("x:f",NS)
+        if f is not None and f.get("t")=="shared" and not f.text:
+            master,text=masters[f.attrib["si"]]
+            f.text=translate_shared(text,master,addr)
+    return result
 def formula(cell):
     f=cell.find("x:f",NS) if cell is not None else None
     return (f.text or "") if f is not None else ""
