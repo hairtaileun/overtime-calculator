@@ -1,10 +1,7 @@
-name: Independent v3.3 numeric behavior scenarios (LibreOffice)
+name: Historical 2026-10-29 — Independent v3.3 numeric behavior scenarios (LibreOffice)
 on:
-  push:
-    branches: [main, fix/v33-meal-month-quarter-dual-caps]
-    paths: ['tools/test_v33_runtime.py', 'tools/test_v33_uno_recalc.py', '.github/workflows/test-v33-runtime.yml', '2026초과v3.3.xlsm']
-  pull_request:
-    paths: ['tools/test_v33_runtime.py', 'tools/test_v33_uno_recalc.py', '.github/workflows/test-v33-runtime.yml', '2026초과v3.3.xlsm']
+  workflow_dispatch:
+
 permissions:
   contents: read
 jobs:
@@ -13,6 +10,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: '5d9d30d816bd6c416d027ee1b69e2fee499e2a78'
+          persist-credentials: false
       - name: Install cross-engine Calc for independent numerical verification
         shell: bash
         run: |

@@ -1,10 +1,7 @@
-name: Independent v3.3 macro and real attendance end-to-end audit
+name: Historical 2026-10-29 — Independent v3.3 macro and real attendance end-to-end audit
 on:
-  push:
-    branches: [main, audit/v33-deep-independent-20261029]
-    paths: ['.github/workflows/audit-v33-vba-deep.yml', 'tools/audit_v33_daily_end_to_end.py', '2026초과v3.3.xlsm']
-  pull_request:
-    paths: ['.github/workflows/audit-v33-vba-deep.yml', 'tools/audit_v33_daily_end_to_end.py', '2026초과v3.3.xlsm']
+  workflow_dispatch:
+
 permissions:
   contents: read
 jobs:
@@ -13,6 +10,9 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: '5d9d30d816bd6c416d027ee1b69e2fee499e2a78'
+          persist-credentials: false
       - name: Verify original VBA macro operations and calendar edge cases
         shell: bash
         run: |
@@ -76,6 +76,9 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: '5d9d30d816bd6c416d027ee1b69e2fee499e2a78'
+          persist-credentials: false
       - name: Install independent Calc engine
         shell: bash
         run: |
