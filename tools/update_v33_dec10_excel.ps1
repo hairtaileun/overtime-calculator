@@ -12,8 +12,8 @@ if ($src -eq $dst -or (Test-Path -LiteralPath $dst)) { throw 'Choose a new outpu
 if ((Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash -ne '1a5f1cc9cd28d68c3e8151c838b97a62bd37396ad77c2066f730cdc7b6d8d716') { throw 'Unexpected source digest' }
 $dir=Split-Path -Parent $dst
 [IO.Directory]::CreateDirectory($dir)|Out-Null
-$tmp=Join-Path $dir ('.candidate-'+[Guid]::NewGuid().ToString('N')+'.xlsm')
-$test=Join-Path $dir ('.test-'+[Guid]::NewGuid().ToString('N')+'.xlsm')
+$tmp=Join-Path $dir ('candidate-'+[Guid]::NewGuid().ToString('N')+'.xlsm')
+$test=Join-Path $dir ('test-'+[Guid]::NewGuid().ToString('N')+'.xlsm')
 Copy-Item -LiteralPath $src -Destination $tmp
 $xl=$null; $wb=$null; $security=$null
 function Check($ok,[string]$label) { if (-not $ok) { throw "FAIL: $label" } }
@@ -138,7 +138,7 @@ try {
  $xl.Visible=$false; $xl.DisplayAlerts=$false
  $security=$xl.AutomationSecurity
  $xl.AutomationSecurity=3
- $wb=$xl.Workbooks.Open($tmp,0,$false)
+ $wb=$xl.Workbooks.Open($tmp)
  $project=$wb.VBProject
  $mod=$project.VBComponents.Item($wb.CodeName).CodeModule
  $code=$mod.Lines(1,$mod.CountOfLines)
@@ -187,7 +187,7 @@ try {
  # Isolated Excel instance, candidate derives from pinned verified input.
  $xl.AutomationSecurity=1
  $xl.EnableEvents=$true
- $wb=$xl.Workbooks.Open($test,0,$false)
+ $wb=$xl.Workbooks.Open($test)
  $cfg=$wb.Worksheets.Item('설정')
  foreach ($year in 2026,2028) {
   $cfg.Range('B1').Value2=[double]$year
@@ -263,7 +263,7 @@ try {
  }
  $sh.Range('B2').Value2='평일'; $sh.Range('E2').Value2=0.0625
  $wb.Save(); $wb.Close($false)
- $wb=$xl.Workbooks.Open($test,0,$false)
+ $wb=$xl.Workbooks.Open($test)
  $sh=$wb.Worksheets.Item('1월')
  Near $sh.Range('E2').Value2 0.0625 'manual value survives save/reopen'
  $sh.Range('B2').Value2='휴일'
