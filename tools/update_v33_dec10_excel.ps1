@@ -14,7 +14,12 @@ $dir=Split-Path -Parent $dst
 [IO.Directory]::CreateDirectory($dir)|Out-Null
 $tmp=Join-Path $dir ('candidate-'+[Guid]::NewGuid().ToString('N')+'.xlsm')
 $test=Join-Path $dir ('test-'+[Guid]::NewGuid().ToString('N')+'.xlsm')
-Copy-Item -LiteralPath $src -Destination $tmp
+# The old v3.3 reference fails native Excel Open on the original work PC.
+# Rebuild through Excel from the pinned native-openable v3.2, using the old
+# v3.3 XML as an exact specification of the intentional calculation changes.
+$v32=Join-Path (Split-Path -Parent $src) '2026초과v3.2.xlsm'
+if ((Get-FileHash -LiteralPath $v32 -Algorithm SHA256).Hash -ne 'e509d16a4dc832e26dd2f143f80b7ebc13dd3abd7c4b25e20df69fe05b0c3d80') {throw 'Unexpected v3.2 source digest'}
+Copy-Item -LiteralPath $v32 -Destination $tmp
 $xl=$null; $wb=$null; $security=$null
 function Check($ok,[string]$label) { if (-not $ok) { throw "FAIL: $label" } }
 function Near($actual,[double]$expected,[string]$label) {
@@ -24,6 +29,98 @@ function LastRow([int]$m) {
  if ($m -eq 2) {return 30}
  if ($m -in 4,6,9,11) {return 31}
  return 32
+}
+function Read-ZipXml($zip,[string]$name) {
+ $entry=$zip.GetEntry($name)
+ if ($null -eq $entry) {throw "Missing reference XML: $name"}
+ $reader=[IO.StreamReader]::new($entry.Open())
+ try {return [xml]$reader.ReadToEnd()} finally {$reader.Dispose()}
+}
+function RefCell($xml,[string]$addr) {
+ $node=$xml.SelectSingleNode("//*[local-name()='sheetData']/*[local-name()='row']/*[local-name()='c' and @r='$addr']")
+ if($null -eq $node){throw "Missing reference cell: $addr"}
+ return $node
+}
+function RefFormula($xml,[string]$addr) {
+ $node=(RefCell $xml $addr).SelectSingleNode("*[local-name()='f']")
+ if($null -eq $node -or [string]::IsNullOrEmpty($node.InnerText)){throw "Missing explicit reference formula: $addr"}
+ return '='+$node.InnerText
+}
+function RefLabel($xml,[string]$addr) {
+ $node=(RefCell $xml $addr).SelectSingleNode("*[local-name()='is']/*[local-name()='t']")
+ if($null -eq $node){throw "Missing reference label: $addr"}
+ return $node.InnerText
+}
+function Copy-Cell($sh,[string]$from,[string]$to) {
+ $sh.Range($from).Copy($sh.Range($to))
+}
+function Initialize-V33Native($wb,[string]$reference) {
+ Add-Type -AssemblyName System.IO.Compression.FileSystem
+ $zip=[IO.Compression.ZipFile]::OpenRead($reference)
+ try{
+  # Insert all columns first so Excel updates cross-sheet references itself.
+  for($m=1;$m -le 12;$m++){
+   $sh=$wb.Worksheets.Item($m.ToString()+'월')
+   $sh.Range('E:E').Insert(-4161) | Out-Null
+   $sh.Range('E:E').ColumnWidth=11
+  }
+  $cfg=$wb.Worksheets.Item('설정')
+  Copy-Cell $cfg 'A8' 'A9'; Copy-Cell $cfg 'B8' 'B9'
+  Copy-Cell $cfg 'A6' 'A10'; Copy-Cell $cfg 'B6' 'B10'
+  $cfg.Range('B7').Value2=25
+  $cfg.Range('A9').Value2='분기급량상한'; $cfg.Range('B9').Value2=60
+  $cfg.Range('A10').Value2='현업여부'; $cfg.Range('B10').Value2='아니오'
+  $help=0
+  foreach($cell in $cfg.UsedRange.Cells){
+   $value=$cell.Value2
+   if($value -is [string] -and $value.Contains('**1시간 공제 현업, 비현업 모두적용됩니다.')){
+    $cell.Value2=$value.Replace('**1시간 공제 현업, 비현업 모두적용됩니다.','**제외시간은 월별 E열에서 날짜별 수정 가능합니다. 평일 기본 1:00, 휴일 기본 0:00.')
+    $help++
+   }
+  }
+  Check ($help -eq 1) 'updated original exclusion help'
+  for($m=1;$m -le 12;$m++){
+   $sh=$wb.Worksheets.Item($m.ToString()+'월')
+   $xml=Read-ZipXml $zip ('xl/worksheets/sheet'+($m+2)+'.xml')
+   $last=LastRow $m
+   $sum=$last+1
+   # Native Copy(destination) preserves source styles without using clipboard.
+   Copy-Cell $sh 'F1' 'E1'
+   $sh.Range('E1').Value2='제외시간'
+   Copy-Cell $sh ("F2:F"+$last) ("E2:E"+$last)
+   for($row=2;$row -le $last;$row++){
+    $sh.Range('E'+$row).Formula=RefFormula $xml ('E'+$row)
+    $sh.Range('F'+$row).Formula=RefFormula $xml ('F'+$row)
+   }
+   foreach($row in ($sum+1),($sum+2)){
+    $sh.Range('F'+$row).Formula=RefFormula $xml ('F'+$row)
+   }
+   foreach($row in $sum,($sum+1),($sum+2)){
+    $sh.Range('H'+$row).Formula=RefFormula $xml ('H'+$row)
+   }
+   $label=if($m%3 -eq 0){'L1'}else{'D'+$sum}
+   foreach($row in 17,18){
+    Copy-Cell $sh $label ('L'+$row)
+    Copy-Cell $sh ('F'+$sum) ('M'+$row)
+    $sh.Range('L'+$row).Value2=RefLabel $xml ('L'+$row)
+    $sh.Range('M'+$row).Formula=RefFormula $xml ('M'+$row)
+   }
+   if($m%3 -eq 0){
+    for($row=1;$row -le 7;$row++){
+     $sh.Range('M'+$row).Formula=RefFormula $xml ('M'+$row)
+    }
+    for($row=9;$row -le 16;$row++){
+     Copy-Cell $sh 'L1' ('L'+$row)
+     Copy-Cell $sh 'M1' ('M'+$row)
+     $sh.Range('L'+$row).Value2=RefLabel $xml ('L'+$row)
+     $sh.Range('M'+$row).Formula=RefFormula $xml ('M'+$row)
+    }
+    $fc=$sh.Range('L1:M8').FormatConditions.Add(2,[Type]::Missing,'=$M$16="미사용(현업)"')
+    $fc.Font.Color=0x80726B
+    $fc.Interior.Color=0xE0E0E0
+   }
+  }
+ }finally{$zip.Dispose()}
 }
 $events=@'
 Private Function V33LastRow(ByVal sh As Object) As Long
@@ -139,6 +236,7 @@ try {
  $security=$xl.AutomationSecurity
  $xl.AutomationSecurity=3
  $wb=$xl.Workbooks.Open($tmp)
+ Initialize-V33Native $wb $src
  $project=$wb.VBProject
  $mod=$project.VBComponents.Item($wb.CodeName).CodeModule
  $code=$mod.Lines(1,$mod.CountOfLines)
