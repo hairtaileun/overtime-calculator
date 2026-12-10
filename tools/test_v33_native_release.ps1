@@ -13,7 +13,11 @@ function Check($ok,[string]$label){
 function Near($actual,[double]$expected,[string]$label){
  Check (($null -ne $actual) -and ([Math]::Abs([double]$actual-$expected) -lt 1e-7)) $label
 }
-function Set-Value($sh,[string]$ref,$value){$sh.Range($ref).Value2=$value}
+function Set-Value($sh,[string]$ref,$value){
+ # PowerShell COM dispatch caches the assigned variant type by call site.
+ if($value -is [string]){$sh.Range($ref).Value2=[string]$value}
+ else{$sh.Range($ref).Value2=[double]$value}
+}
 function Month([int]$m){return $wb.Worksheets.Item($m.ToString()+'월')}
 function LastRow([int]$m){if($m -eq 2){return 30};if($m -in 4,6,9,11){return 31};return 32}
 function Calc{$xl.CalculateFullRebuild()}
@@ -141,6 +145,11 @@ try{
  Near $ledger.Range('P3').Value2 7000 'vendor B balance'
  $wb.Close($false);$wb=$null
  Write-Host "NATIVE_INDEPENDENT_REGRESSION_PASS=$checks"
+}catch{
+ Write-Host ("NATIVE_REGRESSION_FAILED_AFTER_CHECKS="+$checks)
+ Write-Host $_.InvocationInfo.PositionMessage
+ Write-Host $_.ScriptStackTrace
+ throw
 }finally{
  if($null -ne $wb){try{$wb.Close($false)}catch{}}
  if($null -ne $xl){
