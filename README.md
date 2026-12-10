@@ -13,8 +13,8 @@ Microsoft Excel용 매크로 통합문서(`.xlsm`)입니다.
 ## v3.3 — 기본 사용 버전 (2026-12-10 수정)
 
 **파일:** [2026초과v3.3.xlsm](2026초과v3.3.xlsm)  
-**SHA-256:** `3eb89a1bcf9d6a04379752cff2fac4ea6e3dfffcefc0f3a799dcc20fe0b11e10`  
-**파일 크기:** 135,955 bytes  
+**SHA-256:** `929b23bb2341e206ed2458c4ecc2d0f01f511876a21eb3711820233db460be82`  
+**파일 크기:** 136,193 bytes  
 **실기 검증:** Microsoft Excel 16.0 / 작업 PC 독립 로컬러너
 
 ### 설정
@@ -82,7 +82,7 @@ Unblock-File -LiteralPath "C:\파일경로\2026초과v3.3.xlsm"
 - 정상 v3.2에서 Excel COM으로 12개월 열을 삽입하고 기존 v3.3의 의도된 수식·레이블을 복원한 뒤 새 제외시간 이벤트 및 B10 선택값을 적용했습니다. 원본 v3.2, v3.1은 수정하지 않았습니다. 과거 v3.3 바이너리는 Git 이력에 보존됩니다.
 - [실제 후보 생성 및 저장·재열기 검증](https://github.com/hairtaileun/ai-host-orchestrator/actions/runs/48444805548) 통과: 366개 행, 2026/2028, 수동값→구분 변경, 동일 구분 보존, 재생성, 저장 후 재열기, 양쪽 근무유형의 20/25개 급량 및 4/8/12시간 일일상한.
 - [정확한 배포 후보의 독립 실기검증 1,014개](https://github.com/hairtaileun/ai-host-orchestrator/actions/runs/48445810035) 통과: 실제 출퇴근 입력 12개월×두 근무유형×20/25 급량상한, 비현업 67·67·43시간/분기177시간, 현업 매월67시간, 40개 분기상한·낮은 전월 실적, 급량 경계시각, 다중행 변경, 급량 장부 금액 정산. 검증 중 배포본의 바이트 변경 없음.
-- 현재 VBA 프로젝트 SHA-256: `c55af9e170ad14e81f84b12df2445bdc01aff4d9f84b0bbc41fbcd4db8bf699d`. 이벤트 추가 때문에 기존 VBA 바이너리와는 해시가 다릅니다.
+- 현재 VBA 프로젝트 SHA-256: `44740e36af066583fcf781c29b0ef36464233a550d3d02fcd7fba57a5bcdb79a`. 이벤트 추가 때문에 기존 VBA 바이너리와는 해시가 다릅니다.
 - 재현: `tools/update_v33_dec10_excel.ps1`은 Git 이력의 2026-10-29 v3.3(기존 SHA-256 1a5f1cc9cd28d68c3e8151c838b97a62bd37396ad77c2066f730cdc7b6d8d716) 및 v3.2를 같은 폴더에 확보하여 `-Source`로 기존 v3.3을 지정하면 Excel에서 후보를 생성합니다. `tools/test_v33_native_release.ps1`은 배포 후보의 독립 실기검증, `tools/audit_v33_native.py`는 현재 배포본의 해시·수식·OOXML 구조 검사입니다. 이전 XML 패치 빌더와 과거 감사 워크플로는 역사적 재현용이며 현재 파일에 덮어쓰지 않습니다.
 
 ---
@@ -309,6 +309,11 @@ Unblock-File -LiteralPath "C:\파일경로\2026초과v3.2.xlsm"
 단, 자동 검증 환경에서는 Microsoft Excel GUI 자체를 실행해 버튼을 클릭하는 최종 사용자 인터랙션 시험은 수행하지 못했습니다. VBA 바이너리, 버튼 연결, OOXML 패키지, 수식 및 참조 구조는 전수 검증했습니다.
 
 ## 버전 이력
+
+### v3.3 — 2026-12-10 사용설명서 정비
+
+- 설정 시트 사용설명서를 현행 v3.3 수식·입력열·상한·매크로 및 급량 장부 기준으로 갱신. 설정값·수식·VBA 소스 보존 및 저장 후 재열기 검증. [실기검증](https://github.com/hairtaileun/ai-host-orchestrator/actions/runs/48465603410).
+- README의 v3.3 사용법과 차단 해제 절차를 명확히 구분.
 
 ### v3.3 — 2026-12-10 표시 개선
 
