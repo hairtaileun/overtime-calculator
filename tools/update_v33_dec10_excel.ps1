@@ -158,7 +158,7 @@ try {
  Near $cfg.Range('B7').Value2 25 'monthly meal default'
  Near $cfg.Range('B9').Value2 60 'quarterly meal default'
  $cfg.Range('B10').Validation.Delete()
- $cfg.Range('B10').Validation.Add(3,1,1,('현업'+$xl.International(5)+'비현업'))
+ $cfg.Range('B10').Validation.Add(3,1,1,('현업'+[string]$xl.International(5)+'비현업'))
  $cfg.Range('B10').Validation.IgnoreBlank=$false
  $cfg.Range('B10').Validation.ShowError=$true
  $cfg.Range('B10').Validation.ErrorMessage='현업 또는 비현업을 선택하세요.'
@@ -191,7 +191,7 @@ try {
  $cfg=$wb.Worksheets.Item('설정')
  foreach ($year in 2026,2028) {
   $cfg.Range('B1').Value2=[double]$year
-  $xl.Run("'$($wb.Name)'!RegenerateAllMonthB")
+  $xl.Run("'$($wb.Name)'!RegenerateAllMonthB") | Out-Null
   $xl.CalculateFullRebuild()
   for ($m=1;$m -le 12;$m++) {
    $sh=$wb.Worksheets.Item($m.ToString()+'월')
@@ -199,6 +199,12 @@ try {
    for ($r=2;$r -le $last;$r++) {
     if ($year -eq 2026 -and $m -eq 2 -and $r -eq 30) {
      Check ([string]::IsNullOrEmpty([string]$sh.Cells.Item($r,1).Value2)) 'nonleap Feb29 blank'
+     $b=$sh.Cells.Item($r,2); $e=$sh.Cells.Item($r,5)
+     $b.Value2='평일'; $e.Value2=0.0625; $b.Value2='휴일'
+     Check $e.HasFormula 'nonleap Feb29 holiday formula'; Near $e.Value2 0 'nonleap Feb29 holiday exclusion'
+     $e.Value2=0.0625; $b.Value2='평일'
+     Check $e.HasFormula 'nonleap Feb29 weekday formula'; Near $e.Value2 (1/24) 'nonleap Feb29 weekday exclusion'
+     $b.ClearContents()
      continue
     }
     $b=$sh.Cells.Item($r,2); $e=$sh.Cells.Item($r,5)
@@ -215,7 +221,7 @@ try {
  $sh.Range('B2').Value2='평일'; $sh.Range('E2').Value2=0.0625
  $sh.Range('B2').Value2='평일'
  Near $sh.Range('E2').Value2 0.0625 'same type retains manual value'
- $xl.Run("'$($wb.Name)'!RegenerateAllMonthB")
+ $xl.Run("'$($wb.Name)'!RegenerateAllMonthB") | Out-Null
  Check ($sh.Range('B2').Value2 -eq '휴일') '2028 Jan1 Saturday'
  Check $sh.Range('E2').HasFormula 'regeneration restores formula'
  Near $sh.Range('E2').Value2 0 'regeneration restores holiday'
@@ -243,7 +249,7 @@ try {
     Near $sh.Range('M15').Value2 (3*$cap-60) 'quarter-only excess'
     if ($mode -eq '현업') {
      Check ([string]::IsNullOrEmpty([string]$sh.Range('M5').Value2)) 'field quarter disabled'
-    } else { Near $sh.Range('M1').Value2 177 'nonfield quarter enabled' }
+    } else { Near $sh.Range('M1').Value2 (177/24) 'nonfield quarter enabled' }
    }
   }
  }
