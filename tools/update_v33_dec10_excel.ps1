@@ -249,7 +249,7 @@ try {
     Near $sh.Range('M15').Value2 (3*$cap-60) 'quarter-only excess'
     if ($mode -eq '현업') {
      Check ([string]::IsNullOrEmpty([string]$sh.Range('M5').Value2)) 'field quarter disabled'
-    } else { Near $sh.Range('M1').Value2 (177/24) 'nonfield quarter enabled' }
+    } else { Near $sh.Range('M1').Value2 177 'nonfield quarter enabled' }
    }
   }
  }
