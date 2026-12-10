@@ -1,18 +1,57 @@
 #!/usr/bin/env python3
 """Read-only audit of the 2026-12-10 native Excel v3.3 release."""
-import hashlib, zipfile
+import hashlib, zipfile, re
 from xml.etree import ElementTree as ET
 from pathlib import Path
 
 P=Path("2026초과v3.3.xlsm")
 NS={"x":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-VBA_SHA="dd3db5be3f2f7d0f26aff9417a2ca38662c175f17687ae092b68d5e7bcdebab5"
-EXPECTED_SHA="b4be2858f9bdd91cd620f5e90ac99c6b746dd15bb656346cb6dfe7c13cf36cec"
+VBA_SHA="c55af9e170ad14e81f84b12df2445bdc01aff4d9f84b0bbc41fbcd4db8bf699d"
+EXPECTED_SHA="3eb89a1bcf9d6a04379752cff2fac4ea6e3dfffcefc0f3a799dcc20fe0b11e10"
 def need(x,msg):
     if not x: raise AssertionError(msg)
     print("V33_AUDIT_PASS",msg)
+def coord(a):
+    m=re.fullmatch(r"([A-Z]{1,3})([1-9][0-9]*)",a)
+    if not m: raise ValueError(a)
+    n=0
+    for k in m[1]: n=n*26+ord(k)-64
+    return n,int(m[2])
+def colname(n):
+    if not 1<=n<=16384: raise ValueError(n)
+    s=""
+    while n:
+        n,r=divmod(n-1,26);s=chr(65+r)+s
+    return s
+# Quoted text and quoted worksheet names are opaque. Reference tokens
+# adjacent to a function opening parenthesis or sheet delimiter are not cells.
+ref_token=re.compile(r'"(?:[^"]|"")*"|\'(?:[^\']|\'\')*\'|(?<![\w.$])(\$?)([A-Z]{1,3})(\$?)([1-9][0-9]*)(?![\w.!]|\s*\()')
+def translate_shared(f,source,target):
+    x,y=coord(source);xx,yy=coord(target)
+    def shift(m):
+        if m[1] is None: return m[0]
+        a,b=coord(m[2]+m[4])
+        if a>16384 or b>1048576: return m[0]
+        a+=0 if m[1] else xx-x
+        b+=0 if m[3] else yy-y
+        if not 1<=b<=1048576: raise ValueError("shared formula row out of range")
+        return m[1]+colname(a)+m[3]+str(b)
+    return ref_token.sub(shift,f)
 def cells(doc):
-    return {c.attrib['r']:c for c in doc.findall(".//x:sheetData/x:row/x:c",NS)}
+    result={c.attrib['r']:c for c in doc.findall(".//x:sheetData/x:row/x:c",NS)}
+    masters={}
+    for addr,c in result.items():
+        f=c.find("x:f",NS)
+        if f is not None and f.get("t")=="shared" and f.text:
+            key=f.attrib["si"]
+            if key in masters: raise ValueError("duplicate shared formula master")
+            masters[key]=(addr,f.text)
+    for addr,c in result.items():
+        f=c.find("x:f",NS)
+        if f is not None and f.get("t")=="shared" and not f.text:
+            master,text=masters[f.attrib["si"]]
+            f.text=translate_shared(text,master,addr)
+    return result
 def formula(cell):
     f=cell.find("x:f",NS) if cell is not None else None
     return (f.text or "") if f is not None else ""
@@ -94,21 +133,24 @@ def main():
             need("J1:J1048576" in sqrefs,f"{m}-meal-shop-dropdown-shifted")
             # Every calendar month must apply *both* ceilings for non-field
             # staff and the ordinary monthly ceiling for field staff.
-            cap=formula(d.get("M17"))
-            consumed=formula(d.get("M18"))
+            caprow=17 if m%3==0 else 1
+            cap=formula(d.get(f"M{caprow}"))
+            consumed=formula(d.get(f"M{caprow+1}"))
+            if m%3:
+                need(all(not content(d.get(a),shared) and not formula(d.get(a)) for a in ("L17","M17","L18","M18")),f"{m}-old-summary-cleared")
             need('IF(설정!$B$10="현업"' in cap,f"{m}-field-duty-mode-switch")
             need("설정!$B$3" in cap and "설정!$B$8" in cap and "MIN(" in cap,f"{m}-monthly-and-quarterly-both-limits")
-            need(consumed==f"MIN(MAX(0,F{summary}),M17)",f"{m}-recognized-min-of-month-total-and-applied-cap")
-            need(formula(d.get(f"F{summary+1}"))==f"MAX(0,$M$17-F{summary})",f"{m}-monthly-under-combined-cap")
-            need(formula(d.get(f"F{summary+2}"))==f"MAX(0,F{summary}-$M$17)",f"{m}-monthly-over-combined-cap")
-            need(content(d["L17"],shared)=="월상한시간",f"{m}-applied-cap-caption")
-            need(content(d["L18"],shared)=="월인정시간",f"{m}-monthly-recognized-caption")
+            need(consumed==f"MIN(MAX(0,F{summary}),M{caprow})",f"{m}-recognized-min-of-month-total-and-applied-cap")
+            need(formula(d.get(f"F{summary+1}"))==f"MAX(0,$M${caprow}-F{summary})",f"{m}-monthly-under-combined-cap")
+            need(formula(d.get(f"F{summary+2}"))==f"MAX(0,F{summary}-$M${caprow})",f"{m}-monthly-over-combined-cap")
+            need(content(d[f"L{caprow}"],shared)=="월상한시간",f"{m}-applied-cap-caption")
+            need(content(d[f"L{caprow+1}"],shared)=="월인정시간",f"{m}-monthly-recognized-caption")
             start=((m-1)//3)*3+1
             for previous in range(start,m):
-                need(f"'{previous}월'!$M$18" in cap,f"{m}-quarter-balance-uses-recognized-month-{previous}")
+                need(f"'{previous}월'!$M${18 if previous%3==0 else 2}" in cap,f"{m}-quarter-balance-uses-recognized-month-{previous}")
             # Never subtract the current month or a future month's recognition.
             for nextmonth in range(m,min(start+3,13)):
-                need(f"'{nextmonth}월'!$M$18" not in cap,f"{m}-no-current-or-future-quarter-dependency-{nextmonth}")
+                need(f"'{nextmonth}월'!$M${18 if nextmonth%3==0 else 2}" not in cap,f"{m}-no-current-or-future-quarter-dependency-{nextmonth}")
             if m in (3,6,9,12):
                 previous=[f"{n}월" for n in range(m-2,m+1)]
                 need("설정!$B$8" in formula(d["M1"]),f"{m}-hours-quarter-cap-preserved")
@@ -117,7 +159,7 @@ def main():
                 # Quarter panel must use each month's capped recognition
                 # rather than raw daily input totals, including first and second month.
                 for pidx,ref_month in enumerate(range(m-2,m+1),start=2):
-                    expected='IF(설정!$B$10="현업","",' + f"'{ref_month}월'!$M$18)"
+                    expected='IF(설정!$B$10="현업","",' + f"'{ref_month}월'!$M${18 if ref_month%3==0 else 2})"
                     need(formula(d[f"M{pidx}"])==expected,
                          f"{m}-quarter-counts-recognized-month-{ref_month}")
                 need("설정!$B$10" in formula(d["M16"]) and content(d["L16"],shared)=="분기초근 적용",f"{m}-inactive-indicator")
