@@ -1,22 +1,7 @@
-name: v3.2 versus v3.3 independent differential regression
+name: Historical 2026-10-29 — v3.2 versus v3.3 independent differential regression
 on:
-  push:
-    branches: [main, audit/v32-v33-differential-20261029]
-    paths:
-      - tools/audit_v32_v33_differential.py
-      - tools/test_v32_v33_behavior.py
-      - .github/workflows/audit-v32-v33-differential.yml
-      - tools/build_v33.py
-      - 2026초과v3.2.xlsm
-      - 2026초과v3.3.xlsm
-  pull_request:
-    paths:
-      - tools/audit_v32_v33_differential.py
-      - tools/test_v32_v33_behavior.py
-      - .github/workflows/audit-v32-v33-differential.yml
-      - tools/build_v33.py
-      - 2026초과v3.2.xlsm
-      - 2026초과v3.3.xlsm
+  workflow_dispatch:
+
 permissions:
   contents: read
 jobs:
@@ -25,6 +10,9 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: '5d9d30d816bd6c416d027ee1b69e2fee499e2a78'
+          persist-credentials: false
       - name: Compare exact released v3.2 and v3.3 binaries cell-by-cell
         shell: bash
         run: python tools/audit_v32_v33_differential.py
@@ -33,6 +21,9 @@ jobs:
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: '5d9d30d816bd6c416d027ee1b69e2fee499e2a78'
+          persist-credentials: false
       - name: Install LibreOffice Calc and UNO
         shell: bash
         run: |

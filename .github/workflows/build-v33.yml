@@ -1,44 +1,18 @@
-name: Build v3.3 preserved-macro XLSM
+name: Historical 2026-10-29 v3.3 reproducible XML build (no publication)
 on:
-  push:
-    branches: [main, fix/v33-meal-month-quarter-dual-caps]
-    paths: ['tools/build_v33.py', '.github/workflows/build-v33.yml']
+  workflow_dispatch:
 permissions:
-  contents: write
-concurrency:
-  group: overtime-v33-build
-  cancel-in-progress: false
+  contents: read
 jobs:
-  build:
+  historical-build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
-      - name: Build v3.3 and verify strict OOXML invariants
-        run: python tools/build_v33.py
-      - name: Check output digest
-        run: sha256sum '2026초과v3.2.xlsm' '2026초과v3.3.xlsm'
-      - name: Commit regenerated v3.3 only when content changes
-        shell: bash
+          ref: '5d9d30d816bd6c416d027ee1b69e2fee499e2a78'
+          persist-credentials: false
+      - name: Reproduce historical binary without publishing
         run: |
-          set -euo pipefail
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- '2026초과v3.3.xlsm'
-          if git diff --cached --quiet; then
-            echo "PASS: regenerated workbook matches checked-in release exactly"
-          else
-            git -c core.quotepath=false diff --cached --name-only | grep -Fx '2026초과v3.3.xlsm'
-            test "$(git diff --cached --name-only | wc -l)" -eq 1
-            git commit -m "release: rebuild v3.3 from pinned v3.2 source"
-            git push origin "HEAD:$GITHUB_REF_NAME"
-          fi
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: overtime-v3.3-built
-          path: '2026초과v3.3.xlsm'
-          if-no-files-found: warn
-          retention-days: 30
+          python tools/build_v33.py
+          echo "1a5f1cc9cd28d68c3e8151c838b97a62bd37396ad77c2066f730cdc7b6d8d716  2026초과v3.3.xlsm" | sha256sum -c -
