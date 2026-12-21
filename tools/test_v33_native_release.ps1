@@ -39,13 +39,31 @@ try{
  Near $cfg.Range('B7').Value2 20 'monthly meal cap'
  Near $cfg.Range('B8').Value2 177 'quarter hour cap'
  Near $cfg.Range('B9').Value2 60 'quarter meal cap'
+ Near $cfg.Range('B1').Value2 2027 'default year'
+ Near $cfg.Range('B15').Value2 2027 'calendar year'
+ Near $cfg.Range('B4').Value2 (6/24) 'start time'
+ Near $cfg.Range('B5').Value2 (23/24) 'end time'
+ $holidayDates=@('0101','0208','0209','0301','0503','0505','0513','0719','0816','0914','0915','0916','1004','1011','1227')
+ $holidays=0
+ for($m=1;$m -le 12;$m++){
+  $sh=Month $m;$last=LastRow $m
+  Check (-not $sh.ProtectContents) "editable sheet $m"
+  for($r=2;$r -le $last;$r++){
+   if($m -eq 2 -and $r -eq 30){Check (-not $sh.Range('B30').Value2) 'nonleap day blank';continue}
+   $dt=[datetime]::new(2027,$m,$r-1)
+   $expected=if($dt.DayOfWeek -in 'Saturday','Sunday' -or $dt.ToString('MMdd') -in $holidayDates){$holidays++;'휴일'}else{'평일'}
+   Check ($sh.Cells.Item($r,2).Value2 -ceq $expected) "2027 calendar $m/$r"
+   foreach($col in 3,4,9,10,11){Check (-not $sh.Cells.Item($r,$col).Value2) "clean input $m/$r/$col"}
+  }
+ }
+ Check ($holidays -eq 119) '119 holidays'
  # Batch inputs and recalc explicitly; change events remain enabled.
  $xl.Calculation=-4135
  for($m=1;$m -le 12;$m++){
   $sh=Month $m;$last=LastRow $m
   Check ($sh.Range('E1').Value2 -eq '제외시간' -and $sh.Range('F1').Value2 -eq '일일초과') "headers $m"
   Check ([string]$sh.Range('B2').Validation.Formula1 -match '평일[,;]휴일') "day list $m"
-  Check ([string]$sh.Range('J2').Validation.Formula1 -match '급량!') "shop list $m"
+  Check ([string]$sh.Range('J2').Validation.Formula1 -match 'V33Vendors') "shop list $m"
   for($r=2;$r -le $last;$r++){
    Check ($sh.Cells.Item($r,5).Formula -ceq ('=IF($B{0}="평일",TIME(1,0,0),0)' -f $r)) "E formula $m/$r"
   }
@@ -151,16 +169,16 @@ try{
  )
  foreach($c in $cases){
   Set-Value $sh 'B2' $c[0];Set-Value $sh 'C2' ($c[1]/86400);Set-Value $sh 'D2' ($c[2]/86400);Set-Value $sh 'E2' ($c[3]/86400)
-  $sh.Range('F2:H2').Calculate()
+  Calc
   Near $sh.Range('F2').Value2 ($c[4]/86400) 'daily seconds boundary'
   Near $sh.Range('G2').Value2 $c[5] 'morning/holiday boundary'
   Near $sh.Range('H2').Value2 $c[6] 'evening boundary'
  }
  Set-Value $cfg 'B6' '아니오';Set-Value $sh 'B2' '휴일'
- $sh.Range('F2:H2').Calculate()
+ Calc
  Near $sh.Range('F2').Value2 0 'holiday separate duty not overtime'
  Set-Value $cfg 'B6' '예';Set-Value $sh 'C2' (6/24);Set-Value $sh 'D2' (23/24);Set-Value $sh 'E2' 0
- foreach($cap in 4,8,12){Set-Value $cfg 'B2' ([double]$cap);$sh.Range('F2:H2').Calculate();Near $sh.Range('F2').Value2 ($cap/24) "daily cap $cap"}
+ foreach($cap in 4,8,12){Set-Value $cfg 'B2' ([double]$cap);Calc;Near $sh.Range('F2').Value2 ($cap/24) "daily cap $cap"}
  # Bulk changes reset only rows whose B value changed.
  Set-Value $sh 'B2:B3' '평일';Set-Value $sh 'E2:E3' 0.0625
  Set-Value $sh 'B2:B3' '휴일'
@@ -179,16 +197,82 @@ try{
  $sh=Month 2;Set-Value $sh 'J2' $a;Set-Value $sh 'K2' 7500
  $sh=Month 3;Set-Value $sh 'J2' $b;Set-Value $sh 'K2' 3000
  Calc
+ Write-Host ("LEDGER_DIAGNOSTIC O2="+$ledger.Range('O2').Value2+" P2="+$ledger.Range('P2').Value2+" F="+$ledger.Range('O2').Formula)
+ foreach($m in 1..3){$s=Month $m;Write-Host ("LEDGER_DIAGNOSTIC "+$m+" J2="+$s.Range('J2').Value2+" K2="+$s.Range('K2').Value2+" O2="+$s.Range('O2').Value2+" F="+$s.Range('O2').Formula)}
  Near $ledger.Range('O2').Value2 17500 'vendor A usage'
  Near $ledger.Range('P2').Value2 47500 'vendor A balance'
  Near $ledger.Range('O3').Value2 3000 'vendor B usage'
  Near $ledger.Range('P3').Value2 7000 'vendor B balance'
+ # Adversarial regression: wrong values must not silently generate pay.
+ Set-Value $cfg 'B2' 8;Set-Value $cfg 'B6' '예'
+ $sh=Month 1
+ $bad=@(@('평일','abc',(20/24),(1/24)),@('평일',(7/24),'abc',(1/24)),@('평일',(7/24),(6/24),(1/24)),@('',(7/24),(20/24),(1/24)),@('평일',(7/24),(20/24),(-1/24)),@('평일',(7/24),(20/24),'abc'),@('평일',-0.1,(20/24),(1/24)),@('평일',(7/24),1.1,(1/24)))
+ foreach($c in $bad){
+  Set-Value $sh 'B2' $c[0];Set-Value $sh 'C2' $c[1];Set-Value $sh 'D2' $c[2];Set-Value $sh 'E2' $c[3];Calc
+  foreach($a in 'F2','G2','H2'){Near $sh.Range($a).Value2 0 "bad attendance $a"}
+  Check ([string]$sh.Range('N2').Value2 -ne '') 'bad attendance flagged'
+ }
+ Set-Value $sh 'B2' '휴일';Set-Value $sh 'E2' 0;Set-Value $cfg 'B2' 4
+ foreach($case in @(@(8.5,9.75,1.25),@(17,18.5,1.5))){
+  Set-Value $sh 'C2' ($case[0]/24);Set-Value $sh 'D2' ($case[1]/24);Calc
+  Near $sh.Range('F2').Value2 ($case[2]/24) 'holiday no weekday rounding'
+  Near $sh.Range('G2').Value2 1 'holiday meal restored'
+ }
+ $sh=Month 2;$sh.Range('B30').ClearContents();Set-Value $sh 'C30' (7/24);Set-Value $sh 'D30' (20/24);Calc
+ foreach($a in 'F30','G30','H30'){Near $sh.Range($a).Value2 0 'nonexistent blank type excluded'}
+ Set-Value $sh 'B30' '평일';Calc
+ foreach($a in 'F30','G30','H30'){Near $sh.Range($a).Value2 0 'nonexistent date excluded'}
+ Check ($sh.Range('N30').Value2 -eq '없는 날짜') 'nonexistent date flagged'
+ Set-Value $cfg 'B7' 20.5;Calc;Check ($sh.Range('H31').Value2 -eq '설정 오류') 'fractional meal cap rejected'
+ Set-Value $cfg 'B7' 20;$cfg.Range('B10').ClearContents();Calc;Check ($sh.Range('H31').Value2 -eq '설정 오류') 'blank meal switch rejected'
+ Set-Value $cfg 'B10' '아니오';Set-Value $cfg 'B11' 'typo';Calc;Check ($sh.Range('M2').Value2 -eq '설정 오류') 'invalid hour switch rejected'
+ Set-Value $cfg 'B11' '아니오'
+ Set-Value $ledger 'A31' '상호*?';Set-Value $ledger 'A32' '상호ABC'
+ $sh=Month 1;Set-Value $sh 'J4' '상호*?';Set-Value $sh 'K4' 2000;Set-Value $sh 'J5' '상호ABC';Set-Value $sh 'K5' 3000;Calc
+ Near $ledger.Range('O31').Value2 2000 'literal wildcard vendor and extended row'
+ Near $ledger.Range('O32').Value2 3000 'other extended vendor'
+ Set-Value $ledger 'A33' '상호*?';Calc;Check (-not $ledger.Range('A33').Value2) 'duplicate vendor rejected'
+ Set-Value $ledger 'A31' '이름변경';Calc
+ Check ($sh.Range('J4').Value2 -eq '이름변경') 'rename follows existing transaction'
+ Near $ledger.Range('O31').Value2 2000 'rename retains history'
+ $ledger.Range('A31').ClearContents();Calc;Check ($ledger.Range('A31').Value2 -eq '이름변경') 'deletion with history rejected'
+ Set-Value $sh 'K4' 'abc';Calc;Check ($sh.Range('O4').Value2 -ne '') 'invalid amount flagged';Near $ledger.Range('O31').Value2 0 'invalid amount excluded'
+ # Reordering rows must not redirect historical amounts to a different name.
+ Set-Value $sh 'K4' 2000
+ $tbl=$ledger.ListObjects.Item('V33Ledger')
+ $sort=$tbl.Sort
+ $sort.SortFields.Clear()
+ $sort.SortFields.Add($tbl.ListColumns.Item(1).DataBodyRange,0,1)|Out-Null
+ $sort.Header=1;$sort.Apply();Calc
+ $row=0
+ for($r=2;$r -le $tbl.Range.Rows.Count;$r++){if($ledger.Cells.Item($r,1).Value2 -eq '이름변경'){$row=$r;break}}
+ Check ($row -gt 0) 'sorted vendor remains present'
+ Near $ledger.Cells.Item($row,15).Value2 2000 'sorted vendor retains money'
+ Set-Value $ledger ('A'+$row) '정렬후변경';Calc
+ Check ($sh.Range('J4').Value2 -eq '정렬후변경') 'rename after sorting follows history'
+ Near $ledger.Cells.Item($row,15).Value2 2000 'rename after sorting retains money'
+ # Ensure changed input year cannot reinterpret old dates when events are disabled.
+ $xl.EnableEvents=$false
+ Set-Value $cfg 'B1' 2028;Calc
+ Check ($cfg.Range('B12').Value2 -eq '설정 오류') 'macro-disabled year mismatch blocked'
+ Near $cfg.Range('B15').Value2 2027 'generated year unchanged when events disabled'
+ Set-Value $cfg 'B1' 2027;$xl.EnableEvents=$true
  # Existing regeneration macro must still work after adding configurable rows.
- Set-Value $cfg 'B1' 2028
- $xl.Run(("'" + $wb.Name + "'!RegenerateAllMonthB"))
+ $sh=Month 1;Set-Value $sh 'C2' (7/24);Set-Value $sh 'I2' 'retain';Set-Value $ledger 'B2' 1000
+ $xl.Run("'$($wb.Name)'!V33ApplyReset",2028,$false)
+ Near $cfg.Range('B1').Value2 2027 'cancel retains year'
+ Check ($sh.Range('I2').Value2 -eq 'retain') 'cancel retains attendance notes'
+ Near $ledger.Range('B2').Value2 1000 'cancel retains money'
+ $xl.Run("'$($wb.Name)'!V33ApplyReset",2028,$true)
  Calc
  $sh=Month 1
  Check ($sh.Range('B2').Value2 -ceq '휴일') 'regeneration 2028 Jan 1 holiday'
+ Near $cfg.Range('B15').Value2 2028 'regeneration year updated'
+ foreach($a in 'C2','D2','I2','J2','K2'){Check (-not $sh.Range($a).Value2) "reset $a"}
+ Check ($sh.Range('E2').HasFormula) 'reset exclusion formula'
+ Check (-not $ledger.Range('B2').Value2) 'reset ledger money'
+ Check ([string]$ledger.Range('A2').Value2 -ne '') 'reset keeps vendor names'
+ $sh=Month 2;Check ($sh.Range('B30').Value2 -in '평일','휴일') 'leap day generated'
  Check ($cfg.Range('B10').Value2 -ceq '아니오' -and $cfg.Range('B11').Value2 -ceq '아니오') 'regeneration preserves selectors'
  $wb.Close($false);$wb=$null
  Write-Host "NATIVE_INDEPENDENT_REGRESSION_PASS=$checks"

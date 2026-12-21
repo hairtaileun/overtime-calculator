@@ -2,9 +2,9 @@ name: Audit current v3.3 native Excel release
 on:
   push:
     branches: [main]
-    paths: ['2026초과v3.3.xlsm', 'tools/audit_v33_native.py', '.github/workflows/audit-v33.yml']
+    paths: ['2027초과v3.3.xlsm', 'tools/audit_v33_native.py', '.github/workflows/audit-v33.yml']
   pull_request:
-    paths: ['2026초과v3.3.xlsm', 'tools/audit_v33_native.py', '.github/workflows/audit-v33.yml']
+    paths: ['2027초과v3.3.xlsm', 'tools/audit_v33_native.py', '.github/workflows/audit-v33.yml']
   workflow_dispatch:
 permissions:
   contents: read
