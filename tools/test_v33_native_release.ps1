@@ -63,7 +63,7 @@ try{
   $sh=Month $m;$last=LastRow $m
   Check ($sh.Range('E1').Value2 -eq '제외시간' -and $sh.Range('F1').Value2 -eq '일일초과') "headers $m"
   Check ([string]$sh.Range('B2').Validation.Formula1 -match '평일[,;]휴일') "day list $m"
-  Check ([string]$sh.Range('J2').Validation.Formula1 -match 'V33Vendors') "shop list $m"
+  Check ([string]$sh.Range('J2').Validation.Formula1 -match 'V33VendorOptions') "shop list $m"
   for($r=2;$r -le $last;$r++){
    Check ($sh.Cells.Item($r,5).Formula -ceq ('=IF($B{0}="평일",TIME(1,0,0),0)' -f $r)) "E formula $m/$r"
   }
@@ -290,3 +290,4 @@ try{
  }
 }
 if((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ine $ExpectedSha256){throw 'candidate bytes changed during regression'}
+

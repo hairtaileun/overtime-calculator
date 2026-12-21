@@ -94,16 +94,17 @@ def main():
                 need(abs(float(v("B4"))-6/24)<1e-9 and abs(float(v("B5"))-23/24)<1e-9,"recognition-hours")
             elif i==2:
                 need(any(n.startswith("xl/tables/table") for n in z.namelist()),"expandable-vendor-table")
-                need("SUMIFS" in f("O2") and "SUBSTITUTE" in f("O2") and "V33Vendors" in f("O2"),"exact-literal-vendor")
+                need("SUMPRODUCT" in f("O2") and "IFERROR" in f("O2") and "V33Vendors" in f("O2"),"exact-literal-vendor")
                 need(all(not v(f"{c}{r}") for c in "BCDEFGHIJKLMNQ" for r in range(2,31)),"clean-ledger")
             else:
                 m=i-2; last=30 if m==2 else 31 if m in (4,6,9,11) else 32
                 for r in range(2,last+1):
                     need(all(not v(f"{c}{r}") for c in "CDIJK"),f"clean-{m}-{r}")
                     need(f(f"E{r}")==f'IF($B{r}="평일",TIME(1,0,0),0)',f"exclusion-{m}-{r}")
-                    need(all(f(f"{c}{r}") for c in "AFGHNO"),f"formula-{m}-{r}")
-                    if m==2 and r==30:need(v(f"B{r}")=="","nonleap-empty");continue
+                    need(all(f(f"{c}{r}") for c in "FGHNO"),f"formula-{m}-{r}")
+                    if m==2 and r==30:need(v(f"B{r}")=="" and v(f"A{r}")=="","nonleap-empty");continue
                     dt=date(2027,m,r-1)
+                    need(not f(f"A{r}") and int(float(v(f"A{r}")))==(dt-date(1899,12,30)).days,f"numeric-date-{m}-{r}")
                     holiday=dt.weekday()>=5 or dt.strftime("%m%d") in holidays
                     need(v(f"B{r}")==("휴일" if holiday else "평일"),f"calendar-{m}-{r}")
                     count+=holiday;days+=1
@@ -111,3 +112,4 @@ def main():
         need(days==365 and count==119,"calendar-365-days-119-holidays")
     print("V33_AUDIT_RESULT",hashlib.sha256(P.read_bytes()).hexdigest(),P.stat().st_size)
 if __name__=="__main__":main()
+
