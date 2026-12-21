@@ -25,8 +25,8 @@ Public Sub V33SetLedgerFormula(ByVal sh As Worksheet, ByVal r As Long)
         If m > 1 Then pieces = pieces & ","
         pieces = pieces & "SUMPRODUCT(--IFERROR((" & j & "&"""")=(" & a & "&""""),FALSE),--IFERROR(" & o & "="""",FALSE),IFERROR(" & k & "*1,0))"
     Next m
-    sh.Cells(r, 15).Formula = "=IFERROR(IF(" & a & "="""",IF(COUNTA(B" & r & ":N" & r & ",Q" & r & ")>0,""사용처 누락"",""""),IF(OR(LEN(TRIM(SUBSTITUTE(" & a & ",CHAR(160),"" "")))=0,LEN(" & a & ")>255),""사용처 오류"",IF(SUMPRODUCT(--IFERROR((V33Vendors&"""")=(" & a & "&""""),FALSE))<>1,""중복"",SUM(" & pieces & ")))),""사용처 오류"")"
-    sh.Cells(r, 16).Formula = "=IFERROR(IF(" & a & "="""",IF(COUNTA(B" & r & ":N" & r & ",Q" & r & ")>0,""사용처 누락"",""""),IF(COUNT(O" & r & ")<>1,O" & r & ",IF(OR(COUNTA(B" & r & ":N" & r & ")<>COUNT(B" & r & ":N" & r & "),MIN(B" & r & ":N" & r & ")<0),""금액 오류"",SUM(B" & r & ":N" & r & ")-O" & r & "))),""금액 오류"")"
+    sh.Cells(r, 15).Formula2 = "=IFERROR(IF(" & a & "="""",IF(COUNTA(B" & r & ":N" & r & ",Q" & r & ")>0,""사용처 누락"",""""),IF(OR(LEN(TRIM(SUBSTITUTE(" & a & ",CHAR(160),"" "")))=0,LEN(" & a & ")>255),""사용처 오류"",IF(SUMPRODUCT(--IFERROR((V33Vendors&"""")=(" & a & "&""""),FALSE))<>1,""중복"",SUM(" & pieces & ")))),""사용처 오류"")"
+    sh.Cells(r, 16).Formula2 = "=IFERROR(IF(" & a & "="""",IF(COUNTA(B" & r & ":N" & r & ",Q" & r & ")>0,""사용처 누락"",""""),IF(COUNT(O" & r & ")<>1,O" & r & ",IF(OR(COUNTA(B" & r & ":N" & r & ")<>COUNT(B" & r & ":N" & r & "),MIN(B" & r & ":N" & r & ")<0),""금액 오류"",SUM(B" & r & ":N" & r & ")-O" & r & "))),""금액 오류"")"
 End Sub
 
 Public Sub RegenerateAllMonthB()
@@ -63,10 +63,10 @@ Public Sub V33ApplyReset(ByVal requestedYear As Long, ByVal approved As Boolean,
             Case Else: lastRow = 32
         End Select
         endRows(m) = lastRow
-        snapshots(m) = sh.Range("A1:O" & (lastRow + 4)).Formula
+        snapshots(m) = sh.Range("A1:O" & (lastRow + 4)).Formula2
     Next m
     ledgerLast = V33LedgerLast(led): tableRows = led.ListObjects("V33Ledger").Range.Rows.Count
-    ledgerSnapshot = led.Range("A2:Q" & ledgerLast).Formula
+    ledgerSnapshot = led.Range("A2:Q" & ledgerLast).Formula2
     prepared = True
     Application.EnableEvents = False: Application.Calculation = xlCalculationManual
     ThisWorkbook.Names("V33GeneratedYear").RefersTo = "=" & requestedYear
@@ -105,10 +105,10 @@ Failed:
         ThisWorkbook.Names("V33GeneratedYear").RefersTo = "=" & oldYear
         cfg.Range("B1").Formula = oldB1: cfg.Range("B15").Formula = oldB15
         For m = 1 To 12
-            ThisWorkbook.Worksheets(CStr(m) & "월").Range("A1:O" & (endRows(m) + 4)).Formula = snapshots(m)
+            ThisWorkbook.Worksheets(CStr(m) & "월").Range("A1:O" & (endRows(m) + 4)).Formula2 = snapshots(m)
         Next m
         If led.ListObjects("V33Ledger").Range.Rows.Count <> tableRows Then led.ListObjects("V33Ledger").Resize led.Range("A1:Q" & tableRows)
-        led.Range("A2:Q" & ledgerLast).Formula = ledgerSnapshot
+        led.Range("A2:Q" & ledgerLast).Formula2 = ledgerSnapshot
         ThisWorkbook.V33CaptureDayTypes: ThisWorkbook.V33CaptureVendors: ThisWorkbook.V33CaptureMonths
     End If
     Application.Calculation = oldCalc: Application.EnableEvents = prior

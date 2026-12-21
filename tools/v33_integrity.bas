@@ -34,7 +34,7 @@ Public Sub V33CaptureVendors()
     Dim sh As Worksheet
     Set sh = Me.Worksheets("급량")
     v33LedgerRows = sh.ListObjects("V33Ledger").Range.Rows.Count
-    v33LedgerState = sh.Range("A2:Q" & v33LedgerRows).Formula
+    v33LedgerState = sh.Range("A2:Q" & v33LedgerRows).Formula2
     v33LedgerValues = sh.Range("A2:Q" & v33LedgerRows).Value2
 End Sub
 
@@ -242,6 +242,6 @@ Private Sub V33RestoreLedger(ByVal sh As Worksheet, ByVal nr As Long)
     Set t = sh.ListObjects("V33Ledger")
     If nr > v33LedgerRows Then sh.Range("A" & (v33LedgerRows + 1) & ":Q" & nr).ClearContents
     If t.Range.Rows.Count <> v33LedgerRows Then t.Resize sh.Range("A1:Q" & v33LedgerRows)
-    sh.Range("A2:Q" & v33LedgerRows).Formula = v33LedgerState
+    sh.Range("A2:Q" & v33LedgerRows).Formula2 = v33LedgerState
     V33CaptureVendors
 End Sub

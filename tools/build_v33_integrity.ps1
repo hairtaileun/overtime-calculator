@@ -73,12 +73,12 @@ try{
   for($r=2;$r -le $last;$r++){
    $a='A'+$r;$b='B'+$r;$c='C'+$r;$d='D'+$r;$e='E'+$r;$i='I'+$r;$j='J'+$r;$k='K'+$r
    $sh.Range('N'+$r).Formula=('=IFERROR(IF({0}="",IF(OR({1}<>"",{2}<>"",{3}<>"",NOT(ISFORMULA({4})),{4}<>0,{5}<>""),"없는 날짜",""),IF(OR(COUNT({0})<>1,YEAR({0})<>V33GeneratedYear,MONTH({0})<>{6},AND({1}<>"평일",{1}<>"휴일"),AND({2}<>"",OR(COUNT({2})<>1,{2}<0,{2}>=1)),AND({3}<>"",OR(COUNT({3})<>1,{3}<0,{3}>=1)),AND({2}<>"",{3}<>"",{3}<={2}),COUNT({4})<>1,{4}<0,{4}>=1),"입력 오류","")),"입력 오류")' -f $a,$b,$c,$d,$e,$i,$m)
-   $sh.Range('O'+$r).Formula=('=IFERROR(IF(AND({0}="",{1}=""),"",IF(OR({2}="",COUNT({2})<>1,YEAR({2})<>V33GeneratedYear,MONTH({2})<>{3},{0}="",LEN(TRIM(SUBSTITUTE({0},CHAR(160)," ")))=0,LEN({0})>255,COUNT({1})<>1,{1}<0,SUMPRODUCT(--IFERROR((V33Vendors&"")=({0}&""),FALSE))<>1),"사용처/금액 오류","")),"사용처/금액 오류")' -f $j,$k,$a,$m)
+   $sh.Range('O'+$r).Formula2=('=IFERROR(IF(AND({0}="",{1}=""),"",IF(OR({2}="",COUNT({2})<>1,YEAR({2})<>V33GeneratedYear,MONTH({2})<>{3},{0}="",LEN(TRIM(SUBSTITUTE({0},CHAR(160)," ")))=0,LEN({0})>255,COUNT({1})<>1,{1}<0,SUMPRODUCT(--IFERROR((V33Vendors&"")=({0}&""),FALSE))<>1),"사용처/금액 오류","")),"사용처/금액 오류")' -f $j,$k,$a,$m)
    foreach($col in 'F','G','H'){$x=$sh.Range($col+$r);$x.Formula='=IFERROR('+$x.Formula.Substring(1)+',0)'}
   }
   $sh.Range('F'+($sum+3)).Formula=('=IF(OR(설정!$B$12<>"정상",설정!$B$6<>"아니오"),0,COUNTIFS(A2:A{0},">0",B2:B{0},"휴일",C2:C{0},"<>",N2:N{0},""))' -f $last)
   $lines.Add('    If m = '+$m+' Then')
-  foreach($col in 'E','F','G','H','N','O'){$f=[string]$sh.Range($col+'2').FormulaR1C1;$lines.Add('        sh.Range("'+$col+'2:'+$col+'" & lastRow).FormulaR1C1 = '+(VbaString $f))}
+  foreach($col in 'E','F','G','H','N','O'){$f=[string]$sh.Range($col+'2').Formula2R1C1;$lines.Add('        sh.Range("'+$col+'2:'+$col+'" & lastRow).Formula2R1C1 = '+(VbaString $f))}
   foreach($col in 'F','H','N','O'){for($r=$sum;$r -le $sum+3;$r++){($x=$sh.Range($col+$r))|Out-Null;if($x.HasFormula){$lines.Add('        sh.Range("'+$col+$r+'").Formula = '+(VbaString ([string]$x.Formula)))}}}
   for($r=1;$r -le $(if($m%3 -eq 0){18}else{2});$r++){$x=$sh.Range('M'+$r);if($x.HasFormula){$lines.Add('        sh.Range("M'+$r+'").Formula = '+(VbaString ([string]$x.Formula)))}}
   $lines.Add('    End If')

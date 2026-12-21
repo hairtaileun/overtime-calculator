@@ -202,6 +202,7 @@ try{
 
  $z=Month 3
  foreach($x in @('A2','COUNT(A2)','YEAR(A2)','MONTH(A2)','V33GeneratedYear','J2','LEN(J2)','LEN(TRIM(SUBSTITUTE(J2,CHAR(160)," ")))','COUNT(K2)','K2<0','SUMPRODUCT(--IFERROR((V33Vendors&"")=(J2&""),FALSE))','SUMPRODUCT(--(V33Vendors=J2))')){Write-Host ("DETAIL $x = "+$z.Evaluate($x))}
+ Write-Host ("O2 VALUE="+$z.Range("O2").Value2+" Formula2="+$z.Range("O2").Formula2+" EVAL="+$z.Evaluate($z.Range("O2").Formula2))
  Write-Host ("LEDGER A2="+$ledger.Range('A2').Value2+" A3="+$ledger.Range('A3').Value2+" O3="+$ledger.Range('O3').Value2+" NAME="+$wb.Names.Item('V33Vendors').RefersTo)
  Near $ledger.Range('O2').Value2 17500 'vendor A usage'
  Near $ledger.Range('P2').Value2 47500 'vendor A balance'
