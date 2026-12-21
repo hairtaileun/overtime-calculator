@@ -63,7 +63,7 @@ try{
   $sh=Month $m;$last=LastRow $m
   Check ($sh.Range('E1').Value2 -eq '제외시간' -and $sh.Range('F1').Value2 -eq '일일초과') "headers $m"
   Check ([string]$sh.Range('B2').Validation.Formula1 -match '평일[,;]휴일') "day list $m"
-  Check ([string]$sh.Range('J2').Validation.Formula1 -match 'V33Vendors') "shop list $m"
+  Check ([string]$sh.Range('J2').Validation.Formula1 -match 'V33VendorOptions') "shop list $m"
   for($r=2;$r -le $last;$r++){
    Check ($sh.Cells.Item($r,5).Formula -ceq ('=IF($B{0}="평일",TIME(1,0,0),0)' -f $r)) "E formula $m/$r"
   }
@@ -199,6 +199,11 @@ try{
  Calc
  Write-Host ("LEDGER_DIAGNOSTIC O2="+$ledger.Range('O2').Value2+" P2="+$ledger.Range('P2').Value2+" F="+$ledger.Range('O2').Formula)
  foreach($m in 1..3){$s=Month $m;Write-Host ("LEDGER_DIAGNOSTIC "+$m+" J2="+$s.Range('J2').Value2+" K2="+$s.Range('K2').Value2+" O2="+$s.Range('O2').Value2+" F="+$s.Range('O2').Formula)}
+
+ $z=Month 3
+ foreach($x in @('A2','COUNT(A2)','YEAR(A2)','MONTH(A2)','V33GeneratedYear','J2','LEN(J2)','LEN(TRIM(SUBSTITUTE(J2,CHAR(160)," ")))','COUNT(K2)','K2<0','SUMPRODUCT(--IFERROR((V33Vendors&"")=(J2&""),FALSE))','SUMPRODUCT(--(V33Vendors=J2))')){Write-Host ("DETAIL $x = "+$z.Evaluate($x))}
+ Write-Host ("O2 VALUE="+$z.Range("O2").Value2+" Formula2="+$z.Range("O2").Formula2+" EVAL="+$z.Evaluate($z.Range("O2").Formula2))
+ Write-Host ("LEDGER A2="+$ledger.Range('A2').Value2+" A3="+$ledger.Range('A3').Value2+" O3="+$ledger.Range('O3').Value2+" NAME="+$wb.Names.Item('V33Vendors').RefersTo)
  Near $ledger.Range('O2').Value2 17500 'vendor A usage'
  Near $ledger.Range('P2').Value2 47500 'vendor A balance'
  Near $ledger.Range('O3').Value2 3000 'vendor B usage'
@@ -259,6 +264,7 @@ try{
  Set-Value $cfg 'B1' 2027;$xl.EnableEvents=$true
  # Existing regeneration macro must still work after adding configurable rows.
  $sh=Month 1;Set-Value $sh 'C2' (7/24);Set-Value $sh 'I2' 'retain';Set-Value $ledger 'B2' 1000
+ $beforeNames=@(for($r=2;$r -le $tbl.Range.Rows.Count;$r++){if($ledger.Cells.Item($r,1).Value2){[string]$ledger.Cells.Item($r,1).Value2}})
  $xl.Run("'$($wb.Name)'!V33ApplyReset",2028,$false)
  Near $cfg.Range('B1').Value2 2027 'cancel retains year'
  Check ($sh.Range('I2').Value2 -eq 'retain') 'cancel retains attendance notes'
@@ -271,7 +277,9 @@ try{
  foreach($a in 'C2','D2','I2','J2','K2'){Check (-not $sh.Range($a).Value2) "reset $a"}
  Check ($sh.Range('E2').HasFormula) 'reset exclusion formula'
  Check (-not $ledger.Range('B2').Value2) 'reset ledger money'
- Check ([string]$ledger.Range('A2').Value2 -ne '') 'reset keeps vendor names'
+ $afterNames=@(for($r=2;$r -le $tbl.Range.Rows.Count;$r++){if($ledger.Cells.Item($r,1).Value2){[string]$ledger.Cells.Item($r,1).Value2}})
+ Write-Host ('RESET_VENDOR_NAMES_BEFORE='+($beforeNames -join '|')+' AFTER='+($afterNames -join '|'))
+ Check ($beforeNames.Count -gt 0 -and ($beforeNames -join '|') -ceq ($afterNames -join '|')) 'reset keeps all vendor names and order'
  $sh=Month 2;Check ($sh.Range('B30').Value2 -in '평일','휴일') 'leap day generated'
  Check ($cfg.Range('B10').Value2 -ceq '아니오' -and $cfg.Range('B11').Value2 -ceq '아니오') 'regeneration preserves selectors'
  $wb.Close($false);$wb=$null
@@ -290,3 +298,4 @@ try{
  }
 }
 if((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ine $ExpectedSha256){throw 'candidate bytes changed during regression'}
+
