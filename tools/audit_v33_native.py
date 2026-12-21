@@ -6,8 +6,8 @@ from pathlib import Path
 
 P=Path("2026초과v3.3.xlsm")
 NS={"x":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-VBA_SHA="44740e36af066583fcf781c29b0ef36464233a550d3d02fcd7fba57a5bcdb79a"
-EXPECTED_SHA="929b23bb2341e206ed2458c4ecc2d0f01f511876a21eb3711820233db460be82"
+VBA_SHA="80935e935aae2faab1810fdbec5b46e7e90162f43a91da65d8c415b357b86217"
+EXPECTED_SHA="b480185e63e43249ad3b717de0dabd9b1396ea82cdf43a77e7fa04a8200b27b3"
 def need(x,msg):
     if not x: raise AssertionError(msg)
     print("V33_AUDIT_PASS",msg)
