@@ -118,3 +118,11 @@ RollbackFailed:
     Application.Calculation = oldCalc: Application.EnableEvents = prior
     Err.Raise 5, "V33ApplyReset", errMsg
 End Sub
+
+Public Function V33TestRollback(ByVal requestedYear As Long, ByVal month As Long) As Boolean
+    On Error GoTo ExpectedFailure
+    V33ApplyReset requestedYear, True, month
+    Exit Function
+ExpectedFailure:
+    V33TestRollback = (InStr(1, Err.Description, "Injected reset failure", vbBinaryCompare) > 0 And InStr(1, Err.Description, "rollback:", vbBinaryCompare) = 0)
+End Function

@@ -55,7 +55,7 @@ try{
  SetV $cfg 'B1' 2027;$cfg.Range('B15').Formula='=V33GeneratedYear';$xl.EnableEvents=$true;Calc
  # Failure injection after 3 months proves transactional rollback, independent of confirmation UI.
  $s=$wb.Worksheets.Item('1월');SetV $s 'I2' 'retain';SetV $led 'B31' 10000
- $failed=$false;try{$xl.Run("'$($wb.Name)'!V33ApplyReset",2028,$true,3)|Out-Null}catch{$failed=$true};Calc
+ $failed=$xl.Run("'$($wb.Name)'!V33TestRollback",2028,3);Calc
  OK $failed 'forced failure observed';Numeric $cfg 'B1' 2027 'rollback year';OK ($s.Range('I2').Value2 -eq 'retain') 'rollback note';Numeric $led 'B31' 10000 'rollback ledger'
  # Regeneration restores formulas rather than carrying a manually overwritten result.
  SetV $s 'F2' 1234;$xl.EnableEvents=$false;SetV $led 'B50' 9999;SetV $led 'Q50' 'orphan';$xl.EnableEvents=$true

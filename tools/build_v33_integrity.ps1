@@ -45,7 +45,7 @@ try{
  $led.Range('A1:Q30').Font.Color=(RGB 33 47 61);$led.Range('A2:Q30').Interior.Color=(RGB 255 255 255);Grid $led.Range('A1:Q30');Header $led.Range('A1:Q1')
  $led.Range('O2:P30').Interior.Color=(RGB 235 243 249);$led.Range('O2:P30').Font.Bold=$true
  $led.Range('O:P').ColumnWidth=18
- ErrorCF $led.Range('A2:Q30') '=OR(ISTEXT($O2),ISTEXT($P2))*OR($O2<>"",$P2<>"")'
+ ErrorCF $led.Range('A2:Q30') '=OR(AND(ISTEXT($O2),$O2<>""),AND(ISTEXT($P2),$P2<>""))'
  # Previous calculation formulas are kept in canonical templates for regeneration.
  $lines=[Collections.Generic.List[string]]::new();$lines.Add('Public Sub V33RestoreMonth(ByVal sh As Worksheet, ByVal m As Long, ByVal lastRow As Long)')
  for($m=1;$m -le 12;$m++){
