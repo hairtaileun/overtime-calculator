@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Read-only audit of the 2026-12-10 native Excel v3.3 release."""
-import hashlib, zipfile, re
+"""Read-only audit of the native Excel v3.3 release with independent quarter switches."""
+import hashlib, zipfile, re, sys
 from xml.etree import ElementTree as ET
 from pathlib import Path
 
 P=Path("2026초과v3.3.xlsm")
 NS={"x":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-VBA_SHA="44740e36af066583fcf781c29b0ef36464233a550d3d02fcd7fba57a5bcdb79a"
-EXPECTED_SHA="929b23bb2341e206ed2458c4ecc2d0f01f511876a21eb3711820233db460be82"
+VBA_SHA="80935e935aae2faab1810fdbec5b46e7e90162f43a91da65d8c415b357b86217"
+EXPECTED_SHA="b480185e63e43249ad3b717de0dabd9b1396ea82cdf43a77e7fa04a8200b27b3"
 def need(x,msg):
     if not x: raise AssertionError(msg)
     print("V33_AUDIT_PASS",msg)
@@ -65,6 +65,33 @@ def content(cell,shared):
     v=cell.find("x:v",NS)
     if v is None:return ""
     return shared[int(v.text)] if cell.attrib.get("t")=="s" else (v.text or "")
+def audit_delta(source):
+    """Compare non-cached cell contents to the exact prior Excel release."""
+    with zipfile.ZipFile(source) as before, zipfile.ZipFile(P) as after:
+        for n in range(1,15):
+            path=f"xl/worksheets/sheet{n}.xml"
+            a,b=(cells(ET.fromstring(z.read(path))) for z in (before,after))
+            sa,sb=labels(before),labels(after)
+            if n==1:
+                allowed={"A8","B7","A10","B10","A11","B11","E1","E9","E10","E24","E27","E28","E29"}
+            elif n==2:
+                allowed=set()
+            else:
+                m=n-2
+                days=29 if m==2 else 30 if m in (4,6,9,11) else 31
+                row=days+2
+                allowed={f"H{x}" for x in range(row,row+3)}
+                allowed.add("M17" if m%3==0 else "M1")
+                if m%3==0:
+                    allowed.update({"L5","L8","L16","M1","M2","M3","M4","M5","M6","M7","M8","M9","M14","M15","M16"})
+            def value(d,k,ss):
+                c=d.get(k)
+                f=formula(c)
+                return ("formula",f) if f else ("value",content(c,ss))
+            changed={k for k in set(a)|set(b) if value(a,k,sa)!=value(b,k,sb)}
+            need(changed <= allowed,f"sheet-{n}-scoped-cell-delta: {sorted(changed-allowed)}")
+        need("xl/vbaProject.bin" in after.namelist(),"macro-project-retained")
+        need("xl/drawings/vmlDrawing1.vml" in after.namelist() and b"RegenerateAllMonthB" in after.read("xl/drawings/vmlDrawing1.vml"),"regenerate-button-retained")
 def main():
     need(P.is_file(),"binary-exists")
     need(hashlib.sha256(P.read_bytes()).hexdigest()==EXPECTED_SHA,"pinned-native-release-sha256")
@@ -78,15 +105,17 @@ def main():
         settings=cells(ET.fromstring(z.read("xl/worksheets/sheet1.xml")))
         need(content(settings["B2"],shared)=="8","daily-cap-8")
         need(content(settings["B3"],shared)=="67","monthly-hours-cap-67")
-        need(content(settings["B7"],shared)=="25","monthly-meal-cap-25")
+        need(content(settings["B7"],shared)=="20","monthly-meal-cap-20")
         need(content(settings["B8"],shared)=="177","quarter-hours-cap-177-retained")
         need(content(settings["B9"],shared)=="60","quarter-meals-cap-60")
         need("분기급량" in content(settings["A9"],shared),"quarter-meal-setting-caption")
-        need(content(settings["A10"],shared)=="현업여부","employment-mode-setting-caption")
-        need(content(settings["B10"],shared)=="비현업","employment-mode-default-non-field")
+        for addr,caption in (("10","급량분기상한적용"),("11","초근분기상한적용")):
+            need(content(settings["A"+addr],shared)==caption,f"quarter-switch-caption-{addr}")
+            need(content(settings["B"+addr],shared)=="아니오",f"quarter-switch-default-off-{addr}")
         settings_doc=ET.fromstring(z.read("xl/worksheets/sheet1.xml"))
         setting_dvs=[v for v in settings_doc.iter() if v.tag.rsplit("}",1)[-1]=="dataValidation"]
-        need(any(v.attrib.get("sqref")=="B10" and "현업,비현업" in "".join(v.itertext()) for v in setting_dvs),"employment-mode-dropdown")
+        for addr in ("B10","B11"):
+            need(any(addr in v.attrib.get("sqref","").split() and "예,아니오" in "".join(v.itertext()) for v in setting_dvs),f"quarter-switch-dropdown-{addr}")
         dxfs=ET.fromstring(z.read("xl/styles.xml")).find("x:dxfs",NS)
         need(dxfs is not None and len(dxfs)>=1,"conditional-style-present")
         gray_ids={i for i,x in enumerate(dxfs) if "FFE0E0E0" in ET.tostring(x,encoding="unicode")}
@@ -107,15 +136,15 @@ def main():
                 need(f"$E{row}" in b and "TIME(9,0,0)" in b and "TIME(10,0,0)" not in b and "설정!$B$2" in b,f"{m}-{row}-deduct-and-cap")
                 year_total+=1
             need(f"SUM(F2:F{summary-1})" in formula(d.get(f"F{summary}")),f"{m}-monthly-hours-total")
-            # Meal counts are capped identically for field and nonfield staff.
-            # Each H-summary references monthly B7, quarterly B9 and only
-            # the previous recognized H-summary cells in its own quarter.
+            # Monthly meal cap is always active, quarterly independently controlled by B10.
+            # The quarterly balance uses only previous recognized months of the same quarter.
             meal_accepted=formula(d.get(f"H{summary}"))
             meal_under=formula(d.get(f"H{summary+1}"))
             meal_excess=formula(d.get(f"H{summary+2}"))
             need("설정!$B$7" in meal_accepted and "설정!$B$9" in meal_accepted,
                  f"{m}-monthly-and-quarterly-meal-ceilings-linked")
-            need("설정!$B$10" not in meal_accepted,f"{m}-meal-caps-identical-field-and-nonfield")
+            need('IF(설정!$B$10="예",' in meal_accepted and "설정!$B$11" not in meal_accepted,f"{m}-independent-meal-switch")
+            need('IF(설정!$B$10="예",' in meal_under and "설정!$B$11" not in meal_under,f"{m}-meal-under-switch")
             need(f"SUM(G2:H{summary-1})" in meal_accepted,f"{m}-meal-raw-daily-sum")
             need(f"H{summary}" in meal_under,f"{m}-meal-under-recognized")
             need(f"SUM(G2:H{summary-1})" in meal_excess,f"{m}-meal-excess-raw")
@@ -131,14 +160,13 @@ def main():
             need(f"$F2" in formula(d.get("G2")),f"{m}-holiday-meal-uses-recognized-hours")
             sqrefs=" ".join(x.attrib.get("sqref","") or (x.text or "") for x in doc.iter() if x.tag.rsplit("}",1)[-1] in ("dataValidation","sqref"))
             need("J1:J1048576" in sqrefs,f"{m}-meal-shop-dropdown-shifted")
-            # Every calendar month must apply *both* ceilings for non-field
-            # staff and the ordinary monthly ceiling for field staff.
+            # Every month uses the monthly hours cap, and B11 alone controls the quarterly cap.
             caprow=17 if m%3==0 else 1
             cap=formula(d.get(f"M{caprow}"))
             consumed=formula(d.get(f"M{caprow+1}"))
             if m%3:
                 need(all(not content(d.get(a),shared) and not formula(d.get(a)) for a in ("L17","M17","L18","M18")),f"{m}-old-summary-cleared")
-            need('IF(설정!$B$10="현업"' in cap,f"{m}-field-duty-mode-switch")
+            need('IF(설정!$B$11="예",' in cap and "설정!$B$10" not in cap,f"{m}-independent-overtime-switch")
             need("설정!$B$3" in cap and "설정!$B$8" in cap and "MIN(" in cap,f"{m}-monthly-and-quarterly-both-limits")
             need(consumed==f"MIN(MAX(0,F{summary}),M{caprow})",f"{m}-recognized-min-of-month-total-and-applied-cap")
             need(formula(d.get(f"F{summary+1}"))==f"MAX(0,$M${caprow}-F{summary})",f"{m}-monthly-under-combined-cap")
@@ -153,21 +181,26 @@ def main():
                 need(f"'{nextmonth}월'!$M${18 if nextmonth%3==0 else 2}" not in cap,f"{m}-no-current-or-future-quarter-dependency-{nextmonth}")
             if m in (3,6,9,12):
                 previous=[f"{n}월" for n in range(m-2,m+1)]
+                for row in (1,6,7):
+                    need(formula(d[f"M{row}"]).startswith('IF(설정!$B$11="예",'),f"{m}-hours-cap-metric-switch-{row}")
                 need("설정!$B$8" in formula(d["M1"]),f"{m}-hours-quarter-cap-preserved")
-                for row in range(1,8):
-                    need(formula(d[f"M{row}"]).startswith('IF(설정!$B$10="현업","",'),f"{m}-quarter-hours-unused-if-field-{row}")
-                # Quarter panel must use each month's capped recognition
-                # rather than raw daily input totals, including first and second month.
                 for pidx,ref_month in enumerate(range(m-2,m+1),start=2):
-                    expected='IF(설정!$B$10="현업","",' + f"'{ref_month}월'!$M${18 if ref_month%3==0 else 2})"
-                    need(formula(d[f"M{pidx}"])==expected,
-                         f"{m}-quarter-counts-recognized-month-{ref_month}")
-                need("설정!$B$10" in formula(d["M16"]) and content(d["L16"],shared)=="분기초근 적용",f"{m}-inactive-indicator")
-                cfs=[c for c in doc.iter() if c.tag.rsplit("}",1)[-1]=="conditionalFormatting" and c.attrib.get("sqref")=="L1:M8"]
-                need(len(cfs)==1,f"{m}-quarter-conditional-grayscale-panel")
-                rules=[p for p in cfs[0] if p.tag.rsplit("}",1)[-1]=="cfRule"]
-                need(len(rules)==1 and int(rules[0].attrib["dxfId"]) in gray_ids and '$M$16="미사용(현업)"' in "".join(rules[0].itertext()),f"{m}-quarter-gray-conditional-rule")
+                    expected=f"'{ref_month}월'!$M${18 if ref_month%3==0 else 2}"
+                    need(formula(d[f"M{pidx}"])==expected,f"{m}-quarter-counts-recognized-month-{ref_month}")
+                need(formula(d["M5"])=="SUM(M2:M4)",f"{m}-hours-quarter-total-always-visible")
+                need(formula(d["M8"])=="설정!$B$11" and content(d["L8"],shared)=="초근분기상한적용",f"{m}-hour-switch-indicator")
+                need(formula(d["M16"])=="설정!$B$10" and content(d["L16"],shared)=="급량분기상한적용",f"{m}-meal-switch-indicator")
+                for sqref,ref in (("L1:M1","8"),("L6:M7","8"),("L9:M9","16"),("L14:M15","16")):
+                    cfs=[c for c in doc.iter() if c.tag.rsplit("}",1)[-1]=="conditionalFormatting" and sqref in c.attrib.get("sqref","").split()]
+                    need(len(cfs)==1,f"{m}-conditional-gray-{sqref}")
+                    rules=[p for p in cfs[0] if p.tag.rsplit("}",1)[-1]=="cfRule"]
+                    need(len(rules)==1 and int(rules[0].attrib["dxfId"]) in gray_ids and f'$M${ref}="아니오"' in "".join(rules[0].itertext()),f"{m}-gray-rule-{sqref}")
+                for row in (9,14,15):
+                    need(formula(d[f"M{row}"]).startswith('IF(설정!$B$10="예",'),f"{m}-meal-cap-metric-switch-{row}")
                 need("설정!$B$9" in formula(d["M9"]),f"{m}-meal-quarter-cap")
+                for pm in range(m-2,m+1):
+                    pday=29 if pm==2 else 30 if pm in (4,6,9,11) else 31
+                    need(f"'{pm}월'!$F${pday+2}" in formula(d["M7"]),f"{m}-quarter-hour-excess-source-{pm}")
                 for i,n in enumerate(previous,start=10):
                     monthnum=int(n[:-1])
                     ndays=29 if monthnum==2 else 30 if monthnum in (4,6,9,11) else 31
@@ -190,4 +223,6 @@ def main():
         need(calc is not None and calc.get("calcMode","auto")=="auto" and calc.get("forceFullCalc")=="1","excel-auto-full-recalc")
         need(not any(c.get("t")=="e" for i in range(1,15) for c in cells(ET.fromstring(z.read(f"xl/worksheets/sheet{i}.xml"))).values()),"no-cached-cell-errors")
     print("V33_AUDIT_RESULT",hashlib.sha256(P.read_bytes()).hexdigest(),P.stat().st_size)
-if __name__=="__main__":main()
+if __name__=="__main__":
+    main()
+    if len(sys.argv)>1:audit_delta(sys.argv[1])
