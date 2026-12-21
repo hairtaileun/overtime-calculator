@@ -94,7 +94,7 @@ def main():
                 need(abs(float(v("B4"))-6/24)<1e-9 and abs(float(v("B5"))-23/24)<1e-9,"recognition-hours")
             elif i==2:
                 need(any(n.startswith("xl/tables/table") for n in z.namelist()),"expandable-vendor-table")
-                need("SUMPRODUCT" in f("O2") and "V33Vendors" in f("O2"),"exact-literal-vendor")
+                need("SUMIFS" in f("O2") and "SUBSTITUTE" in f("O2") and "V33Vendors" in f("O2"),"exact-literal-vendor")
                 need(all(not v(f"{c}{r}") for c in "BCDEFGHIJKLMNQ" for r in range(2,31)),"clean-ledger")
             else:
                 m=i-2; last=30 if m==2 else 31 if m in (4,6,9,11) else 32

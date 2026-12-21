@@ -74,7 +74,7 @@ try{
   $dv.Add(3,1,1,'=V33Vendors');$dv.IgnoreBlank=$true;$dv.ShowError=$true
  }
  # Use single-quoted format string to keep Excel dollar signs literal.
- $items=foreach($m in 1..12){$last=LastRow $m; ('SUMPRODUCT(--(''{0}월''!$J$2:$J${1}=A2),--(''{0}월''!$O$2:$O${1}=""),IFERROR(''{0}월''!$K$2:$K${1},0))' -f $m,$last)}
+ $items=foreach($m in 1..12){$last=LastRow $m; ('SUMIFS(''{0}월''!$K$2:$K${1},''{0}월''!$J$2:$J${1},"="&SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(A2,"~","~~"),"*","~*"),"?","~?"),''{0}월''!$O$2:$O${1},"")' -f $m,$last)}
  $ledger.Range('O2').Formula=('=IF(A2="","",IF(SUMPRODUCT(--(V33Vendors=A2))<>1,"중복",SUM('+($items -join ',')+')))')
  $ledger.Range('P2').Formula='=IF(A2="","",IF(COUNT(O2)<>1,"중복",IF(OR(COUNTA(B2:N2)<>COUNT(B2:N2),MIN(B2:N2)<0),"금액 오류",SUM(B2:N2)-O2)))'
  $ledger.Range('O2:O30').FormulaR1C1=$ledger.Range('O2').FormulaR1C1
