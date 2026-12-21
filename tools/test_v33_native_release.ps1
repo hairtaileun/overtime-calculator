@@ -264,6 +264,7 @@ try{
  Set-Value $cfg 'B1' 2027;$xl.EnableEvents=$true
  # Existing regeneration macro must still work after adding configurable rows.
  $sh=Month 1;Set-Value $sh 'C2' (7/24);Set-Value $sh 'I2' 'retain';Set-Value $ledger 'B2' 1000
+ $beforeNames=@(for($r=2;$r -le $tbl.Range.Rows.Count;$r++){if($ledger.Cells.Item($r,1).Value2){[string]$ledger.Cells.Item($r,1).Value2}})
  $xl.Run("'$($wb.Name)'!V33ApplyReset",2028,$false)
  Near $cfg.Range('B1').Value2 2027 'cancel retains year'
  Check ($sh.Range('I2').Value2 -eq 'retain') 'cancel retains attendance notes'
@@ -276,7 +277,9 @@ try{
  foreach($a in 'C2','D2','I2','J2','K2'){Check (-not $sh.Range($a).Value2) "reset $a"}
  Check ($sh.Range('E2').HasFormula) 'reset exclusion formula'
  Check (-not $ledger.Range('B2').Value2) 'reset ledger money'
- Check ([string]$ledger.Range('A2').Value2 -ne '') 'reset keeps vendor names'
+ $afterNames=@(for($r=2;$r -le $tbl.Range.Rows.Count;$r++){if($ledger.Cells.Item($r,1).Value2){[string]$ledger.Cells.Item($r,1).Value2}})
+ Write-Host ('RESET_VENDOR_NAMES_BEFORE='+($beforeNames -join '|')+' AFTER='+($afterNames -join '|'))
+ Check ($beforeNames.Count -gt 0 -and ($beforeNames -join '|') -ceq ($afterNames -join '|')) 'reset keeps all vendor names and order'
  $sh=Month 2;Check ($sh.Range('B30').Value2 -in '평일','휴일') 'leap day generated'
  Check ($cfg.Range('B10').Value2 -ceq '아니오' -and $cfg.Range('B11').Value2 -ceq '아니오') 'regeneration preserves selectors'
  $wb.Close($false);$wb=$null
