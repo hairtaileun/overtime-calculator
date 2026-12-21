@@ -59,7 +59,7 @@ Private Sub Workbook_SheetChange(ByVal Sh As Object, ByVal Target As Range)
     Dim hit As Range, c As Range, lastRow As Long, oldYear As Long, y As Variant
     Dim prior As Boolean, n As Long, msg As String, old As Variant, cur As Variant
     Dim r As Long, k As Long, q As Long, key As String, changed As Boolean, valid As Boolean
-    Dim byDate As Object, cols As Variant
+    Dim byDate As Object, cols As Variant, dateHit As Range, editCell As Range
     prior = Application.EnableEvents
     On Error GoTo Failed
     If Sh.Name = "설정" Then
@@ -97,6 +97,7 @@ Private Sub Workbook_SheetChange(ByVal Sh As Object, ByVal Target As Range)
         If changed Then
             ' Permit only an intact date-row permutation, not a date-only edit/sort.
             valid = True: Set byDate = CreateObject("Scripting.Dictionary")
+            Set dateHit = Application.Intersect(Target, Sh.Range("A2:A" & lastRow))
             For r = 1 To UBound(old, 1)
                 key = V33Text(old(r, 1))
                 If byDate.Exists(key) Then valid = False Else byDate.Add key, r
@@ -109,11 +110,28 @@ Private Sub Workbook_SheetChange(ByVal Sh As Object, ByVal Target As Range)
                 Else
                     q = byDate(key): byDate.Remove key
                     For k = LBound(cols) To UBound(cols)
-                        If Not V33Same(old(q, cols(k)), cur(r, cols(k))) Then valid = False
+                        If Not V33Same(old(q, cols(k)), cur(r, cols(k))) Then
+                            Set editCell = Application.Intersect(Target, Sh.Cells(r + 1, cols(k)))
+                            If Not dateHit Is Nothing Or editCell Is Nothing Then valid = False
+                        End If
                     Next k
                 End If
             Next r
-            If Not valid Then Sh.Range("A2:K" & lastRow).Formula = v33MonthStates(Sh.Name)
+            If Not valid Then
+                Sh.Range("A2:K" & lastRow).Formula = v33MonthStates(Sh.Name)
+            ElseIf dateHit Is Nothing Then
+                Set hit = Application.Intersect(Target, Sh.Range("B2:B" & lastRow))
+                If Not hit Is Nothing Then
+                    For Each c In hit.Cells
+                        For q = 1 To UBound(old, 1)
+                            If V33Same(old(q, 1), cur(c.Row - 1, 1)) Then
+                                If Not V33Same(old(q, 2), cur(c.Row - 1, 2)) Then V33Reset Sh, c.Row
+                                Exit For
+                            End If
+                        Next q
+                    Next c
+                End If
+            End If
             V33CaptureDayTypes
         Else
             Set hit = Application.Intersect(Target, Sh.Range("B2:B" & lastRow))
@@ -173,21 +191,43 @@ Private Sub V33UpdateVendors(ByVal sh As Worksheet, ByVal hit As Range)
         If Not oldNames.Exists(key) Then added = added + 1: addedRow = names(key)
     Next key
     If moved Then
-        If missing <> 0 Or added <> 0 Or nr <> v33LedgerRows Then GoTo Reject
-        ' A full row sort is accepted only if its grant amounts and notes follow the name.
+        If nr <> v33LedgerRows Then GoTo Reject
+        If missing <> 0 Or added <> 0 Then
+            ' Excel may not raise SheetChange for a table sort. A subsequent single-cell
+            ' rename can be reconciled only when every unchanged name still owns its data.
+            If missing <> 1 Or added <> 1 Then GoTo Reject
+            If hit.CountLarge <> 1 Or hit.Column <> 1 Or hit.Row <> addedRow + 1 Then GoTo Reject
+        End If
         For Each key In oldNames.Keys
-            p = oldNames(key): r = names(key)
+            p = oldNames(key)
+            If names.Exists(key) Then
+                r = names(key)
+            Else
+                r = addedRow
+            End If
             For k = 2 To 14
-                If Not V33Same(v33LedgerValues(p, k), v(r, k)) Then GoTo Reject
+                If Not V33Same(v33LedgerValues(p, k), v(r, k)) Then
+                    If hit.CountLarge <> 1 Or hit.Column <> k Or hit.Row <> r + 1 Then GoTo Reject
+                End If
             Next k
-            If Not V33Same(v33LedgerValues(p, 17), v(r, 17)) Then GoTo Reject
+            If Not V33Same(v33LedgerValues(p, 17), v(r, 17)) Then
+                If hit.CountLarge <> 1 Or hit.Column <> 17 Or hit.Row <> r + 1 Then GoTo Reject
+            End If
         Next key
-    ElseIf missing > 0 Then
+    End If
+    If missing > 0 Then
         If missing <> 1 Or added > 1 Then GoTo Reject
-        If hit.CountLarge <> 1 Or hit.Column <> 1 Or hit.Row <> removedRow + 1 Then GoTo Reject
-        If added = 1 And addedRow <> removedRow Then GoTo Reject
+        If hit.CountLarge <> 1 Or hit.Column <> 1 Then GoTo Reject
+        If added = 1 Then
+            If hit.Row <> addedRow + 1 Then GoTo Reject
+            If Not moved And addedRow <> removedRow Then GoTo Reject
+            r = addedRow
+        Else
+            If moved Or hit.Row <> removedRow + 1 Then GoTo Reject
+            r = removedRow
+        End If
         prev = V33Text(v33LedgerValues(removedRow, 1))
-        cur = V33Text(v(removedRow, 1))
+        cur = V33Text(v(r, 1))
         For k = 2 To 14
             If Len(V33Text(v33LedgerValues(removedRow, k))) > 0 Then history = True
         Next k
@@ -215,7 +255,7 @@ Private Sub V33UpdateVendors(ByVal sh As Worksheet, ByVal hit As Range)
     For r = 2 To nr
         If r > v33LedgerRows Then
             V33SetLedgerFormula sh, r
-        ElseIf Len(V33Text(v(r - 1, 1))) > 0 And Len(V33Text(v33LedgerValues(r - 1, 1))) = 0 Then
+        ElseIf Not moved And Len(V33Text(v(r - 1, 1))) > 0 And Len(V33Text(v33LedgerValues(r - 1, 1))) = 0 Then
             V33SetLedgerFormula sh, r
         End If
     Next r
