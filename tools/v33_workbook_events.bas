@@ -60,6 +60,7 @@ Private Sub V33UpdateVendors(ByVal sh As Worksheet, ByVal hit As Range)
     Dim c As Range, r As Long, lastRow As Long, m As Long, j As Range
     Dim prev As String, cur As String, monthSheet As Worksheet, t As ListObject
     Dim hasHistory As Boolean, oldValues As Object, names As Object, k As Variant
+    Dim oldNames As Object, removed As String, missingCount As Long, duplicate As Boolean
     Set t = sh.ListObjects("V33Ledger")
     If v33Vendors Is Nothing Then
         V33CaptureVendors
@@ -75,14 +76,41 @@ Private Sub V33UpdateVendors(ByVal sh As Worksheet, ByVal hit As Range)
     For r = 2 To lastRow
         cur = CStr(sh.Cells(r, 1).Value2)
         If Len(cur) > 0 Then
-            If names.Exists(cur) Then GoTo Reject
-            names.Add cur, True
+            If names.Exists(cur) Then
+                duplicate = True
+            Else
+                names.Add cur, True
+            End If
         End If
     Next r
+    ' Compare name sets, not row positions: sorting may move table rows.
+    Set oldNames = CreateObject("Scripting.Dictionary")
+    oldNames.CompareMode = vbTextCompare
+    For Each k In v33Vendors.Keys
+        prev = CStr(v33Vendors(k))
+        If Len(prev) > 0 Then oldNames(prev) = True
+    Next k
+    For Each k In oldNames.Keys
+        If Not names.Exists(k) Then
+            missingCount = missingCount + 1
+            removed = CStr(k)
+        End If
+    Next k
+    If duplicate Then GoTo Reject
+    If missingCount = 0 And names.Count = oldNames.Count Then
+        ' A reorder (or case-only edit) leaves exact matching records valid.
+        V33CaptureVendors
+        Exit Sub
+    End If
     ' Refuse ambiguous bulk renames/deletions of any existing vendor.
     For Each c In hit.Cells
         prev = ""
-        If v33Vendors.Exists(CStr(c.Row)) Then prev = v33Vendors(CStr(c.Row))
+        If hit.CountLarge = 1 Then
+            If missingCount > 1 Then GoTo Reject
+            If missingCount = 1 Then prev = removed
+        ElseIf v33Vendors.Exists(CStr(c.Row)) Then
+            prev = v33Vendors(CStr(c.Row))
+        End If
         cur = CStr(c.Value2)
         If Len(prev) > 0 And StrComp(prev, cur, vbBinaryCompare) <> 0 Then
             If hit.CountLarge > 1 Then GoTo Reject
@@ -111,10 +139,15 @@ Private Sub V33UpdateVendors(ByVal sh As Worksheet, ByVal hit As Range)
     Exit Sub
 Reject:
     For Each c In hit.Cells
-        If v33Vendors.Exists(CStr(c.Row)) Then
+        If hit.CountLarge = 1 And missingCount = 1 Then
+            c.Value2 = removed
+        ElseIf hit.CountLarge = 1 And missingCount = 0 Then
+            c.ClearContents
+        ElseIf v33Vendors.Exists(CStr(c.Row)) Then
             c.Value2 = v33Vendors(CStr(c.Row))
         Else
             c.ClearContents
         End If
     Next c
+    V33CaptureVendors
 End Sub

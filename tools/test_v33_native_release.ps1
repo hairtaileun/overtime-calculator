@@ -218,7 +218,9 @@ try{
   Near $sh.Range('F2').Value2 ($case[2]/24) 'holiday no weekday rounding'
   Near $sh.Range('G2').Value2 1 'holiday meal restored'
  }
- $sh=Month 2;Set-Value $sh 'B30' '평일';Set-Value $sh 'C30' (7/24);Set-Value $sh 'D30' (20/24);Calc
+ $sh=Month 2;$sh.Range('B30').ClearContents();Set-Value $sh 'C30' (7/24);Set-Value $sh 'D30' (20/24);Calc
+ foreach($a in 'F30','G30','H30'){Near $sh.Range($a).Value2 0 'nonexistent blank type excluded'}
+ Set-Value $sh 'B30' '평일';Calc
  foreach($a in 'F30','G30','H30'){Near $sh.Range($a).Value2 0 'nonexistent date excluded'}
  Check ($sh.Range('N30').Value2 -eq '없는 날짜') 'nonexistent date flagged'
  Set-Value $cfg 'B7' 20.5;Calc;Check ($sh.Range('H31').Value2 -eq '설정 오류') 'fractional meal cap rejected'
@@ -235,6 +237,26 @@ try{
  Near $ledger.Range('O31').Value2 2000 'rename retains history'
  $ledger.Range('A31').ClearContents();Calc;Check ($ledger.Range('A31').Value2 -eq '이름변경') 'deletion with history rejected'
  Set-Value $sh 'K4' 'abc';Calc;Check ($sh.Range('O4').Value2 -ne '') 'invalid amount flagged';Near $ledger.Range('O31').Value2 0 'invalid amount excluded'
+ # Reordering rows must not redirect historical amounts to a different name.
+ Set-Value $sh 'K4' 2000
+ $tbl=$ledger.ListObjects.Item('V33Ledger')
+ $sort=$tbl.Sort
+ $sort.SortFields.Clear()
+ $sort.SortFields.Add($tbl.ListColumns.Item(1).DataBodyRange,0,1)|Out-Null
+ $sort.Header=1;$sort.Apply();Calc
+ $row=0
+ for($r=2;$r -le $tbl.Range.Rows.Count;$r++){if($ledger.Cells.Item($r,1).Value2 -eq '이름변경'){$row=$r;break}}
+ Check ($row -gt 0) 'sorted vendor remains present'
+ Near $ledger.Cells.Item($row,15).Value2 2000 'sorted vendor retains money'
+ Set-Value $ledger ('A'+$row) '정렬후변경';Calc
+ Check ($sh.Range('J4').Value2 -eq '정렬후변경') 'rename after sorting follows history'
+ Near $ledger.Cells.Item($row,15).Value2 2000 'rename after sorting retains money'
+ # Ensure changed input year cannot reinterpret old dates when events are disabled.
+ $xl.EnableEvents=$false
+ Set-Value $cfg 'B1' 2028;Calc
+ Check ($cfg.Range('B12').Value2 -eq '설정 오류') 'macro-disabled year mismatch blocked'
+ Near $cfg.Range('B15').Value2 2027 'generated year unchanged when events disabled'
+ Set-Value $cfg 'B1' 2027;$xl.EnableEvents=$true
  # Existing regeneration macro must still work after adding configurable rows.
  $sh=Month 1;Set-Value $sh 'C2' (7/24);Set-Value $sh 'I2' 'retain';Set-Value $ledger 'B2' 1000
  $xl.Run("'$($wb.Name)'!V33ApplyReset",2028,$false)
