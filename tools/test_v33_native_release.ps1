@@ -199,6 +199,10 @@ try{
  Calc
  Write-Host ("LEDGER_DIAGNOSTIC O2="+$ledger.Range('O2').Value2+" P2="+$ledger.Range('P2').Value2+" F="+$ledger.Range('O2').Formula)
  foreach($m in 1..3){$s=Month $m;Write-Host ("LEDGER_DIAGNOSTIC "+$m+" J2="+$s.Range('J2').Value2+" K2="+$s.Range('K2').Value2+" O2="+$s.Range('O2').Value2+" F="+$s.Range('O2').Formula)}
+
+ $z=Month 3
+ foreach($x in @('A2','COUNT(A2)','YEAR(A2)','MONTH(A2)','V33GeneratedYear','J2','LEN(J2)','LEN(TRIM(SUBSTITUTE(J2,CHAR(160)," ")))','COUNT(K2)','K2<0','SUMPRODUCT(--IFERROR((V33Vendors&"")=(J2&""),FALSE))','SUMPRODUCT(--(V33Vendors=J2))')){Write-Host ("DETAIL $x = "+$z.Evaluate($x))}
+ Write-Host ("LEDGER A2="+$ledger.Range('A2').Value2+" A3="+$ledger.Range('A3').Value2+" O3="+$ledger.Range('O3').Value2+" NAME="+$wb.Names.Item('V33Vendors').RefersTo)
  Near $ledger.Range('O2').Value2 17500 'vendor A usage'
  Near $ledger.Range('P2').Value2 47500 'vendor A balance'
  Near $ledger.Range('O3').Value2 3000 'vendor B usage'

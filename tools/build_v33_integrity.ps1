@@ -50,6 +50,7 @@ try{
  $lines=[Collections.Generic.List[string]]::new();$lines.Add('Public Sub V33RestoreMonth(ByVal sh As Worksheet, ByVal m As Long, ByVal lastRow As Long)')
  for($m=1;$m -le 12;$m++){
   $sh=$wb.Worksheets.Item($m.ToString()+'월');$last=LastRow $m;$sum=$last+1
+  if($m -eq 4){$sh.Range('I2:I28').UnMerge()}
   $sh.Range('A1').Value2='날짜';$sh.Range('N1').Value2='근무 오류';$sh.Range('O1').Value2='급량 오류'
   $sh.Range('N:O').ColumnWidth=16;$sh.Range('A2:A'+$last).NumberFormat='mm"월 "dd"일"'
   $sh.Range('J:J').NumberFormat='@';$sh.Range('J:J').Validation.Delete();$dv=$sh.Range('J2:J'+$last).Validation;$dv.Add(3,1,1,'=V33VendorOptions');$dv.IgnoreBlank=$true;$dv.ShowError=$true
