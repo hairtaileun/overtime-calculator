@@ -23,7 +23,7 @@ Public Sub V33SetLedgerFormula(ByVal sh As Worksheet, ByVal r As Long)
         ref = "'" & m & "월'!$"
         j = ref & "J$2:$J$" & lastRow: k = ref & "K$2:$K$" & lastRow: dt = ref & "A$2:$A$" & lastRow
         If m > 1 Then pieces = pieces & ","
-        guard = "(" & dt & ">0)*(N(" & dt & ")=" & dt & ")*(YEAR(" & dt & ")=V33GeneratedYear)*(MONTH(" & dt & ")=" & m & ")*(" & k & "<>"""")*(N(" & k & ")=" & k & ")*(" & k & ">=0)"
+        guard = "(" & dt & ">0)*(" & dt & "*1=" & dt & ")*(INT(" & dt & ")=" & dt & ")*(YEAR(" & dt & ")=V33GeneratedYear)*(MONTH(" & dt & ")=" & m & ")*(" & k & "<>"""")*(" & k & "*1=" & k & ")*(" & k & ">=0)"
         pieces = pieces & "SUMPRODUCT(--IFERROR((" & j & "&"""")=(" & a & "&""""),FALSE),IFERROR(" & guard & ",0),IFERROR(" & k & "*1,0))"
     Next m
     sh.Cells(r, 15).Formula2 = "=IFERROR(IF(" & a & "="""",IF(COUNTA(B" & r & ":N" & r & ",Q" & r & ")>0,""사용처 누락"",""""),IF(OR(LEN(TRIM(SUBSTITUTE(" & a & ",CHAR(160),"" "")))=0,LEN(" & a & ")>255),""사용처 오류"",IF(SUMPRODUCT(--IFERROR((V33Vendors&"""")=(" & a & "&""""),FALSE))<>1,""중복"",SUM(" & pieces & ")))),""사용처 오류"")"
