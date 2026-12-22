@@ -7,6 +7,9 @@ $xl=$null;$wb=$null;$checks=0;$scenarios=0
 function Check($ok,[string]$label){if(-not $ok){throw "FAIL $label"};$script:checks++}
 function Near($actual,[double]$expected,[string]$label){Check (($null -ne $actual) -and ($actual -is [double] -or $actual -is [int]) -and [Math]::Abs([double]$actual-$expected) -lt 0.0000001) "$label expected=$expected actual=$actual"}
 function SetV($s,$a,$v){if($v -is [string]){$s.Range($a).Value2=[string]$v}else{$s.Range($a).Value2=[double]$v}}
+function SetMatrix($range,$values){
+ $range.GetType().InvokeMember('Value2',[Reflection.BindingFlags]::SetProperty,$null,$range,[object[]](,$values))|Out-Null
+}
 function LastRow([int]$m){if($m -eq 2){return 30};if($m -in 4,6,9,11){return 31};return 32}
 function MatrixAt($arr,[int]$r,[int]$c){return $arr.GetValue(($arr.GetLowerBound(0)+$r),($arr.GetLowerBound(1)+$c))}
 try{
@@ -30,7 +33,7 @@ try{
    $arr[$d-1,2]=[double]$e/1440
    $spec["$m-$d"]=@{holiday=$holiday;a=$a;b=$b;e=$e}
   }
-  $sh.Range('C2:E'+($days+1)).Value2=$arr
+  SetMatrix ($sh.Range('C2:E'+($days+1))) $arr
  }
  foreach($cap in 4,8){foreach($duty in '아니오','예'){foreach($hourOn in '아니오','예'){foreach($mealOn in '아니오','예'){
   $scenarios++;$mealCap=if($cap -eq 4){25}else{20}
@@ -88,5 +91,5 @@ try{
  }}}}
  Write-Host "V33_YEAR_MATRIX_PASS=$checks SCENARIOS=$scenarios"
  $wb.Close($false);$wb=$null
-}finally{if($null -ne $wb){try{$wb.Close($false)}catch{}};if($null -ne $xl){try{$xl.AutomationSecurity=$sec;$xl.Quit()}catch{};[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($xl)}}
+}catch{Write-Host $_.InvocationInfo.PositionMessage;Write-Host $_.ScriptStackTrace;throw}finally{if($null -ne $wb){try{$wb.Close($false)}catch{}};if($null -ne $xl){try{$xl.AutomationSecurity=$sec;$xl.Quit()}catch{};[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($xl)}}
 if((Get-FileHash -LiteralPath $path).Hash -ine $ExpectedSha256){throw 'candidate changed'}
