@@ -6,8 +6,8 @@ from pathlib import Path
 
 P=Path("2027초과v3.3.xlsm")
 NS={"x":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-VBA_SHA="50dcd12d60f558ad119835a9ee13ced38d2512d94535c946c540496f16415f25"
-EXPECTED_SHA="dbb16b6d9ee13e4a4e51c62721b09792e21892e4cd561021fc643dbe7460cd88"
+VBA_SHA="3432a0df71925a4c508a8a68f98cbfe03adc21cdb9c7facaa7e3401919c45770"
+EXPECTED_SHA="b4135d588c89c96e30e1ab2783fd775427c4125b7951e9aafcc27068eb4ca23f"
 def need(x,msg):
     if not x: raise AssertionError(msg)
     print("V33_AUDIT_PASS",msg)
@@ -145,7 +145,7 @@ def main():
                     need(all(plain(xfs[j]) for j in defaults),f"column-border-none-{m}-{k}")
                 need(all(plain(xf(c)) for a,c in d.items() if re.fullmatch(r"[JK]\d+",a) and coord(a)[1]>=44),f"tail-no-border-{m}")
                 if m%3==0:
-                    need(v("L1")=="월상한시간" and v("L2")=="월인정시간" and all(not v(f"{c}{r}") and f(f"{c}{r}") for c in "LM" for r in range(3,19)),f"quarter-compact-default-{m}")
+                    need(v("L1")=="월상한시간" and v("L2")=="월인정시간" and all(not v(f"{c}{r}") and f(f"{c}{r}") for c in "LM" for r in range(3,17)) and all(not v(f"{c}{r}") and not f(f"{c}{r}") for c in "LM" for r in (17,18)),f"quarter-compact-default-{m}")
                 for r in range(2,last+1):
                     need(all(not v(f"{c}{r}") for c in "CDIJK"),f"clean-{m}-{r}")
                     need(f(f"E{r}")==f'IF($B{r}="평일",TIME(1,0,0),0)',f"exclusion-{m}-{r}")
