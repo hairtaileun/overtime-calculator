@@ -289,21 +289,28 @@ End Function
 
 Private Sub Workbook_BeforeSave(ByVal SaveAsUI As Boolean, Cancel As Boolean)
     Dim sh As Worksheet, m As Long
+    V33SaveGuardMessage = "started"
     On Error GoTo Failed
     For m = 1 To 12
         Set sh = Me.Worksheets(CStr(m) & "월")
+        V33SaveGuardMessage = sh.Name & ": calendar"
         If Not V33CheckFixedCalendar(sh, True) Then Cancel = True: Exit Sub
+        V33SaveGuardMessage = sh.Name & ": formulas"
         If V33HasBrokenRefs(sh) Then
             Cancel = True
             V33InputError sh.Name & ": 셀 삭제 등으로 수식 참조가 손상되었습니다. 저장하지 말고 변경을 취소하세요."
             Exit Sub
         End If
     Next m
+    V33SaveGuardMessage = "ledger/settings formulas"
     If V33HasBrokenRefs(Me.Worksheets("급량")) Or V33HasBrokenRefs(Me.Worksheets("설정")) Then
         Cancel = True: V33InputError "수식 참조가 손상되었습니다. 저장하지 마세요."
+    Else
+        V33SaveGuardMessage = "ok"
     End If
     Exit Sub
 Failed:
+    V33SaveGuardMessage = V33SaveGuardMessage & ": " & Err.Number & " " & Err.Description
     Cancel = True: V33InputError "저장 전 구조 검사에 실패했습니다. 저장을 취소했습니다."
 End Sub
 
