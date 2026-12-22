@@ -132,11 +132,9 @@ try{
      $sh.Range($col+$r).Formula2=$formula
     }
    }
-   # Correct time/count formats and dynamic shading following the active rows.
-   $fc=$z.FormatConditions.Add(2,[Type]::Missing,'=$L1<>""');$fc.Interior.Color=(RGB 237 241 246);$fc.StopIfTrue=$false
-   $fc=$z.FormatConditions.Add(2,[Type]::Missing,'=OR($L1="분기초근합계",$L1="분기급량합계",$L1="월인정시간")');$fc.Interior.Color=(RGB 216 233 245);$fc.Font.Bold=$true;$fc.SetFirstPriority();$fc.StopIfTrue=$false
-   $fc=$sh.Range('M1:M18').FormatConditions.Add(2,[Type]::Missing,'=OR($L1="월상한시간",$L1="월인정시간",AND(ROW()>=2,ROW()<=7,INDIRECT("설정!B11")="예"))')
-   $fc.NumberFormat='[h]:mm';$fc.StopIfTrue=$false;$fc.SetFirstPriority()
+   # Native VBA applies precise number formats and fills from the live switches
+   # when the workbook opens, settings change, or the calendar resets.
+   # All values and compact row selection remain ordinary editable Excel formulas.
    foreach($r in ($sum+1),($sum+2)){
     $cell=$sh.Range('F'+$r);$f=[string]$cell.Formula2
     $cell.Formula2=$f.Replace('$M$17','INDEX($M$1:$M$18,1+8*(설정!$B$10="예")+8*(설정!$B$11="예"))')
@@ -154,6 +152,7 @@ try{
  if($end -eq 0){throw 'V33RestoreMonth end not found'}
  $mod.InsertLines($end,'    If m Mod 3 = 0 Then V33CompactRestore sh, m, lastRow')
  $component=$wb.VBProject.VBComponents.Add(1);$component.Name='V33CompactLayout'
+ if($component.CodeModule.CountOfLines -gt 0){$component.CodeModule.DeleteLines(1,$component.CodeModule.CountOfLines)}
  $component.CodeModule.AddFromString((Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'v33_compact_reset.bas')))
  Write-Host ('VBA_COMPACT_LINES='+$component.CodeModule.CountOfLines)
  # Integer B8 validation in the event guard as well as native validation and formula check.
@@ -164,6 +163,14 @@ try{
   if($line.Contains('V33NumberRange(b, 0, 2208, False)')){$mod.ReplaceLine($r,$line.Replace('V33NumberRange(b, 0, 2208, False)','V33NumberRange(b, 0, 2208, True)').Replace('0~2208 시간 수치','0~2208 정수 시간'));$changed=$true}
  }
  if(-not $changed){throw 'missing settings procedure guard'}
+ $st=$mod.ProcStartLine('Workbook_SheetChange',0);$ct=$mod.ProcCountLines('Workbook_SheetChange',0);$hook=0
+ for($r=$st;$r -lt $st+$ct;$r++){
+  if(([string]$mod.Lines($r,1)).Trim() -eq 'V33CaptureSettings'){$hook=$r+1;break}
+ }
+ if($hook -eq 0){throw 'settings commit hook missing'}
+ $mod.InsertLines($hook,'            V33FormatCompactSummaries')
+ $mod.InsertLines($mod.ProcBodyLine('Workbook_Open',0)+1,'    V33FormatCompactSummaries')
+
  $cfg.Activate();$cfg.Range('B1').Select();$xl.Calculation=-4105;$xl.CalculateFullRebuild();$savePath=Join-Path (Split-Path $dst) 'candidate-reopen.xlsm';$wb.SaveCopyAs($savePath);Write-Host 'CHECKPOINT_FINAL_COPY_SAVED';$wb.Close($false);$wb=$null;Copy-Item -LiteralPath $savePath -Destination $dst -Force
  # Execute real macro after reopening, verifying canonical repair does not undo new layout.
  $xl.AutomationSecurity=1;$xl.EnableEvents=$true;$wb=$xl.Workbooks.Open($dst)
