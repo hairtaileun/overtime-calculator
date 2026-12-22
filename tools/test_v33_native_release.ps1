@@ -97,14 +97,14 @@ try{
     Near $sh.Range('G2').Value2 1 "$mode $m morning meal"
     Near $sh.Range('H2').Value2 1 "$mode $m evening meal"
     Near $sh.Range('F'+$sum).Value2 (75/24) "$mode $m raw hours"
-    $capRow=if($m%3 -eq 0){1+8*[int]($hoursOn -eq '예')+8*[int]($mealOn -eq '예')}else{1}
+    $capRow=if($m%3 -eq 0){1+7*[int]($hoursOn -eq '예')+7*[int]($mealOn -eq '예')}else{1}
     Near $sh.Range('M'+$capRow).Value2 ($hourCap/24) "$mode $m applied cap"
     Near $sh.Range('M'+($capRow+1)).Value2 ($hourCap/24) "$mode $m accepted hours"
     Near $sh.Range('F'+($sum+2)).Value2 ((75-$hourCap)/24) "$mode $m unrecognized hours"
     Near $sh.Range('H'+$sum).Value2 $mealAccepted "$mode $m accepted meals"
     Near $sh.Range('H'+($sum+2)).Value2 (50-$mealAccepted) "$mode $m rejected meals"
     if($pos -eq 2){
-     $mealOffset=if($hoursOn -eq '예'){8}else{0}
+     $mealOffset=if($hoursOn -eq '예'){7}else{0}
      for($r=1;$r -le 18;$r++){Check ([bool]$sh.Range('L'+$r).Value2 -eq ($r -le $capRow+1)) "$mode $m compact label $r"}
      Check ($sh.Range('L'+$capRow).Value2 -eq '월상한시간') 'monthly cap label follows applied sections'
      if($mealOn -eq '예'){
@@ -112,7 +112,6 @@ try{
       Near $sh.Range(('M'+($mealOffset+3))).Value2 $mealCap "$mode $m second month meals"
       Near $sh.Range(('M'+($mealOffset+4))).Value2 $mealAccepted "$mode $m third month meals"
       Near $sh.Range(('M'+($mealOffset+5))).Value2 (2*$mealCap+$mealAccepted) "$mode $m quarter meals"
-      Check ($sh.Range(('M'+($mealOffset+8))).Value2 -ceq $mealOn) "$mode $m meal status"
       Near $sh.Range(('M'+($mealOffset+1))).Value2 60 "$mode $m meal ceiling"
       Near $sh.Range(('M'+($mealOffset+6))).Value2 0 "$mode $m quarter meal under"
       Near $sh.Range(('M'+($mealOffset+7))).Value2 ([Math]::Max(0,3*$mealCap-60)) "$mode $m quarter-only meal excess"
@@ -124,7 +123,6 @@ try{
       Near $sh.Range('M3').Value2 (67/24) "$mode $m month2 recognized hours"
       Near $sh.Range('M4').Value2 ($hourCap/24) "$mode $m month3 recognized hours"
       Near $sh.Range('M5').Value2 ((134+$hourCap)/24) "$mode $m quarter recognized hours"
-      Check ($sh.Range('M8').Value2 -ceq $hoursOn) "$mode $m hour status"
       Near $sh.Range('M1').Value2 177 "$mode $m quarter hour cap"
       Near $sh.Range('M6').Value2 0 "$mode $m quarter hour under"
       Near $sh.Range('M7').Value2 (24/24) "$mode $m quarter-only hour excess"
@@ -143,9 +141,9 @@ try{
  Calc
  Near $sh.Range('H33').Value2 10 'low prior month 10 meals'
  $sh=Month 2;Near $sh.Range('H31').Value2 25 'second month at cap'
- $sh=Month 3;Near $sh.Range('M12').Value2 5 'third month remaining 5'
- Near $sh.Range('M13').Value2 40 'quarter cap 40'
- Near $sh.Range('M15').Value2 20 'quarter-only excess excludes raw monthly excess'
+ $sh=Month 3;Near $sh.Range('M11').Value2 5 'third month remaining 5'
+ Near $sh.Range('M12').Value2 40 'quarter cap 40'
+ Near $sh.Range('M14').Value2 20 'quarter-only excess excludes raw monthly excess'
  Near $sh.Range('M5').Value2 (149/24) 'low first month hours do not exhaust quarter'
  Near $sh.Range('M6').Value2 (28/24) 'low first month quarter hours under'
  Near $sh.Range('M7').Value2 0 'low first month quarter hours excess'
@@ -154,17 +152,17 @@ try{
  Near $sh.Range('M5').Value2 40 'meal cap retained while overtime cap disabled'
  Check ($sh.Range('L5').Value2 -eq '분기급량합계') 'only meal summary moved to top'
  Set-Value $cfg 'B10' '아니오';Calc
- Check (-not $sh.Range('M13').Value2) 'disabled meal quarter presentation blank'
+ Check (-not $sh.Range('M12').Value2) 'disabled meal quarter presentation blank'
  Set-Value $cfg 'B11' '예';Calc
- Check (-not $sh.Range('M13').Value2) 'hours cap does not show meal block'
+ Check (-not $sh.Range('M12').Value2) 'hours cap does not show meal block'
  Set-Value $cfg 'B10' '예';Calc
- Near $sh.Range('M13').Value2 40 'meal cap restored'
+ Near $sh.Range('M12').Value2 40 'meal cap restored'
  # Zero caps must block only the selected type, not the other.
  Set-Value $cfg 'B9' 0;Set-Value $cfg 'B8' 0;Calc
- Near $sh.Range('M13').Value2 0 'zero meal quarter cap'
+ Near $sh.Range('M12').Value2 0 'zero meal quarter cap'
  Near $sh.Range('M5').Value2 0 'zero overtime quarter cap'
  Set-Value $cfg 'B10' '아니오';Calc
- Check (-not $sh.Range('M13').Value2) 'zero meal cap ignored when off and block blank'
+ Check (-not $sh.Range('M12').Value2) 'zero meal cap ignored when off and block blank'
  Near $sh.Range('M5').Value2 0 'zero overtime cap still enforced'
  Set-Value $cfg 'B8' 177;Set-Value $cfg 'B11' '아니오';Set-Value $cfg 'B7' 20
  # Restore configuration for daily boundary cases.
