@@ -96,4 +96,41 @@ Public Sub V33CompactRestore(ByVal sh As Worksheet, ByVal m As Long, ByVal lastR
         f = CStr(sh.Cells(r, 6).Formula2)
         sh.Cells(r, 6).Formula2 = Replace(f, "$M$17", "INDEX($M$1:$M$18,1+8*(설정!$B$10=""예"")+8*(설정!$B$11=""예""))")
     Next r
+    V33StyleCompactSheet sh
+End Sub
+
+Public Sub V33FormatCompactSummaries()
+    Dim m As Long
+    For m = 3 To 12 Step 3
+        V33StyleCompactSheet ThisWorkbook.Worksheets(CStr(m) & "월")
+    Next m
+End Sub
+
+Private Sub V33StyleCompactSheet(ByVal sh As Worksheet)
+    Dim cfg As Worksheet, hourOn As Boolean, mealOn As Boolean, h As Long, q As Long, monthRow As Long
+    Set cfg = ThisWorkbook.Worksheets("설정")
+    If Not IsError(cfg.Range("B11").Value2) Then hourOn = (cfg.Range("B11").Value2 = "예")
+    If Not IsError(cfg.Range("B10").Value2) Then mealOn = (cfg.Range("B10").Value2 = "예")
+    If hourOn Then h = 8
+    If mealOn Then q = 8
+    monthRow = 1 + h + q
+    With sh.Range("L1:M18")
+        .Interior.Pattern = xlNone
+        .Borders.LineStyle = xlNone
+        .Font.Bold = False
+    End With
+    sh.Range("M1:M18").NumberFormat = "0"
+    sh.Range("L1:M" & (monthRow + 1)).Interior.Color = RGB(237, 241, 246)
+    If hourOn Then
+        sh.Range("M2:M7").NumberFormat = "[h]:mm"
+        sh.Range("L5:M5").Interior.Color = RGB(216, 233, 245)
+        sh.Range("L5:M5").Font.Bold = True
+    End If
+    If mealOn Then
+        sh.Range("L" & (h + 5) & ":M" & (h + 5)).Interior.Color = RGB(216, 233, 245)
+        sh.Range("L" & (h + 5) & ":M" & (h + 5)).Font.Bold = True
+    End If
+    sh.Range("M" & monthRow & ":M" & (monthRow + 1)).NumberFormat = "[h]:mm"
+    sh.Range("L" & (monthRow + 1) & ":M" & (monthRow + 1)).Interior.Color = RGB(216, 233, 245)
+    sh.Range("L" & (monthRow + 1) & ":M" & (monthRow + 1)).Font.Bold = True
 End Sub
