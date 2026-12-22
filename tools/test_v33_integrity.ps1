@@ -5,6 +5,9 @@ if((Get-FileHash -LiteralPath $p).Hash -ine $ExpectedSha256){throw 'candidate di
 $xl=$null;$wb=$null;$checks=0
 function OK($condition,[string]$label){if(-not $condition){throw "FAIL $label"};$script:checks++;Write-Host "PASS $label"}
 function SetV($s,$a,$v){if($v -is [string]){$s.Range($a).Value2=[string]$v}else{$s.Range($a).Value2=[double]$v}}
+function SetMatrix($range,$values){
+ $range.GetType().InvokeMember('Value2',[Reflection.BindingFlags]::SetProperty,$null,$range,[object[]](,$values))|Out-Null
+}
 function Calc{$xl.CalculateFullRebuild()}
 function RestoreRow($sh,[int]$row,$values){
  for($col=1;$col -le 11;$col++){
@@ -40,7 +43,7 @@ try{
  SetV $s 'E2' (-1/24);Numeric $s 'E2' (1/24) 'negative exclusion rejected'
  SetV $s 'B2' 'typo';OK ($s.Range('B2').Value2 -eq '평일') 'invalid day type rejected'
  # Paste invalid second together with a valid modification: restore whole range.
- $arr=New-Object 'object[,]' 1,2;$arr[0,0]=6/24;$arr[0,1]=72001/86400;$s.Range('C2:D2').Value2=$arr;Calc
+ $arr=New-Object 'object[,]' 1,2;$arr[0,0]=6/24;$arr[0,1]=72001/86400;SetMatrix ($s.Range('C2:D2')) $arr;Calc
  Numeric $s 'C2' (7/24) 'compound paste entire restore start';Numeric $s 'D2' (20/24) 'compound paste entire restore end'
  $s.Range('D2').ClearContents();Calc;Numeric $s 'G2' 1 'single morning retained'
  SetV $s 'D2' (20/24)
@@ -76,9 +79,9 @@ try{
  Numeric $led 'O31' 3000 '001 literal';Numeric $led 'O32' 4000 '1 literal'
  SetV $led 'A33' ('a'*260);OK (-not $led.Range('A33').Value2) 'long name rejected';SetV $led 'A33' '   ';OK (-not $led.Range('A33').Value2) 'whitespace name rejected'
  SetV $led 'B31' 10000;SetV $led 'B32' 20000
- $arr=New-Object 'object[,]' 2,1;$arr[0,0]='1';$arr[1,0]='001';$led.Range('A31:A32').Value2=$arr;Calc
+ $arr=New-Object 'object[,]' 2,1;$arr[0,0]='1';$arr[1,0]='001';SetMatrix ($led.Range('A31:A32')) $arr;Calc
  OK ($led.Range('A31').Value2 -ceq '001' -and $led.Range('A32').Value2 -ceq '1') 'name-only reorder restored';Numeric $led 'B31' 10000 'grant retains vendor'
- $arr=New-Object 'object[,]' 2,2;$arr[0,0]='001';$arr[0,1]=777;$arr[1,0]='001';$arr[1,1]=888;$led.Range('A31:B32').Value2=$arr;Calc
+ $arr=New-Object 'object[,]' 2,2;$arr[0,0]='001';$arr[0,1]=777;$arr[1,0]='001';$arr[1,1]=888;SetMatrix ($led.Range('A31:B32')) $arr;Calc
  OK ($led.Range('A32').Value2 -ceq '1') 'duplicate paste restored';Numeric $led 'B31' 10000 'first amount restored';Numeric $led 'B32' 20000 'second amount restored'
  $tbl=$led.ListObjects.Item('V33Ledger');$tbl.ListRows.Item(30).Delete();Calc
  OK ($led.Range('A31').Value2 -ceq '001' -and $led.Range('A32').Value2 -ceq '1') 'physical deletion rejected';Numeric $led 'O31' 3000 'history retained';Numeric $led 'B32' 20000 'other grant retained'
@@ -95,5 +98,5 @@ try{
  OK ($s.Range('F2').HasFormula -and $led.Range('O2').HasFormula) 'canonical formulas restored';OK (-not $led.Range('B50').Value2 -and -not $led.Range('Q50').Value2) 'outside table cleared'
  OK ($feb.Range('A30').Value2 -is [double]) 'leap day real date';Numeric $cfg 'B15' 2028 'year authoritative'
  $wb.Close($false);$wb=$null;Write-Host "V33_INPUT_UI_PASS=$checks"
-}finally{if($null -ne $wb){try{$wb.Close($false)}catch{}};if($null -ne $xl){try{$xl.AutomationSecurity=$sec;$xl.Quit()}catch{};[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($xl)}}
+}catch{Write-Host $_.InvocationInfo.PositionMessage;Write-Host $_.ScriptStackTrace;throw}finally{if($null -ne $wb){try{$wb.Close($false)}catch{}};if($null -ne $xl){try{$xl.AutomationSecurity=$sec;$xl.Quit()}catch{};[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($xl)}}
 if((Get-FileHash -LiteralPath $p).Hash -ine $ExpectedSha256){throw 'candidate changed'}
