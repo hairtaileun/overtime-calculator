@@ -238,7 +238,6 @@ try{
  Set-Value $ledger 'A31' '상호*?';Set-Value $ledger 'A32' '상호ABC'
  $sh=Month 1;Set-Value $sh 'J4' '상호*?';Set-Value $sh 'K4' 2000;Set-Value $sh 'J5' '상호ABC';Set-Value $sh 'K5' 3000;Calc
  Write-Host ("EXTENDED_LEDGER A31="+$ledger.Range('A31').Value2+" A32="+$ledger.Range('A32').Value2+" O31="+$ledger.Range('O31').Value2+" O32="+$ledger.Range('O32').Value2+" table="+$ledger.ListObjects.Item('V33Ledger').Range.Rows.Count+" J4="+$sh.Range('J4').Value2+" K4="+$sh.Range('K4').Value2+" J5="+$sh.Range('J5').Value2+" K5="+$sh.Range('K5').Value2)
- Write-Host ("EXTENDED_FORMULA "+$ledger.Range('O31').Formula2)
  Near $ledger.Range('O31').Value2 2000 'literal wildcard vendor and extended row' 
  Near $ledger.Range('O32').Value2 3000 'other extended vendor'
  Set-Value $ledger 'A33' '상호*?';Calc;Check (-not $ledger.Range('A33').Value2) 'duplicate vendor rejected'
@@ -268,12 +267,13 @@ try{
  Near $cfg.Range('B15').Value2 2027 'generated year unchanged when events disabled'
  Set-Value $cfg 'B1' 2027;$xl.EnableEvents=$true
  # Existing regeneration macro must still work after adding configurable rows.
- $sh=Month 1;Set-Value $sh 'C2' (7/24);Set-Value $sh 'I2' 'retain';Set-Value $ledger 'B2' 1000
+ $sh=Month 1;Set-Value $sh 'C2' (7/24);Set-Value $sh 'I2' 'retain';$moneyRow=0;for($r=2;$r -le $tbl.Range.Rows.Count;$r++){if($ledger.Cells.Item($r,1).Value2 -eq '정렬후변경'){$moneyRow=$r;break}}
+ Check ($moneyRow -gt 0) 'registered vendor for cancel test';$moneyCell='B'+$moneyRow;Set-Value $ledger $moneyCell 1000;Near $ledger.Range($moneyCell).Value2 1000 'pre-cancel amount actually entered'
  $beforeNames=@(for($r=2;$r -le $tbl.Range.Rows.Count;$r++){if($ledger.Cells.Item($r,1).Value2){[string]$ledger.Cells.Item($r,1).Value2}})
  $xl.Run("'$($wb.Name)'!V33ApplyReset",2028,$false)
  Near $cfg.Range('B1').Value2 2027 'cancel retains year'
  Check ($sh.Range('I2').Value2 -eq 'retain') 'cancel retains attendance notes'
- Near $ledger.Range('B2').Value2 1000 'cancel retains money'
+ Near $ledger.Range($moneyCell).Value2 1000 'cancel retains money'
  $xl.Run("'$($wb.Name)'!V33ApplyReset",2028,$true)
  Calc
  $sh=Month 1
@@ -281,7 +281,7 @@ try{
  Near $cfg.Range('B15').Value2 2028 'regeneration year updated'
  foreach($a in 'C2','D2','I2','J2','K2'){Check (-not $sh.Range($a).Value2) "reset $a"}
  Check ($sh.Range('E2').HasFormula) 'reset exclusion formula'
- Check (-not $ledger.Range('B2').Value2) 'reset ledger money'
+ Check (-not $ledger.Range($moneyCell).Value2) 'reset ledger money'
  $afterNames=@(for($r=2;$r -le $tbl.Range.Rows.Count;$r++){if($ledger.Cells.Item($r,1).Value2){[string]$ledger.Cells.Item($r,1).Value2}})
  Write-Host ('RESET_VENDOR_NAMES_BEFORE='+($beforeNames -join '|')+' AFTER='+($afterNames -join '|'))
  Check ($beforeNames.Count -gt 0 -and ($beforeNames -join '|') -ceq ($afterNames -join '|')) 'reset keeps all vendor names and order'
