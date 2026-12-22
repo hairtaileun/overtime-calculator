@@ -36,9 +36,9 @@ try{
    $spec["$m-$d"]=@{holiday=$holiday;a=$a;b=$b;e=$e}
   }
  }
- foreach($cap in 4,8){foreach($duty in '아니오','예'){foreach($hourOn in '아니오','예'){foreach($mealOn in '아니오','예'){
+ foreach($endLimit in 1200,1380){foreach($cap in 4,8){foreach($duty in '아니오','예'){foreach($hourOn in '아니오','예'){foreach($mealOn in '아니오','예'){
   $scenarios++;$mealCap=if($cap -eq 4){25}else{20}
-  SetV $cfg 'B2' $cap;SetV $cfg 'B6' $duty;SetV $cfg 'B7' $mealCap;SetV $cfg 'B10' $mealOn;SetV $cfg 'B11' $hourOn
+  SetV $cfg 'B5' ($endLimit/1440);SetV $cfg 'B2' $cap;SetV $cfg 'B6' $duty;SetV $cfg 'B7' $mealCap;SetV $cfg 'B10' $mealOn;SetV $cfg 'B11' $hourOn
   $xl.CalculateFullRebuild();$qh=0;$qm=0;$qEventH=0;$qEventM=0
   for($m=1;$m -le 12;$m++){
    $sh=$wb.Worksheets.Item($m.ToString()+'월');$last=LastRow $m;$sum=$last+1;$days=[DateTime]::DaysInMonth(2027,$m);$vals=$sh.Range('F2:H'+($days+1)).Value2
@@ -47,11 +47,11 @@ try{
     $x=$spec["$m-$d"];$a=$x.a;$b=$x.b;$e=$x.e;$f=0;$g=0;$h=0
     if($null -ne $a -and $null -ne $b){
      if($x.holiday){
-      if($duty -eq '아니오'){$f=[Math]::Min($cap*60,[Math]::Max(0,[Math]::Min($b,1380)-[Math]::Max($a,360)-$e))}
+      if($duty -eq '아니오'){$f=[Math]::Min($cap*60,[Math]::Max(0,[Math]::Min($b,$endLimit)-[Math]::Max($a,360)-$e))}
      }else{
       $start=$a;$end=$b
       if($cap -eq 4){if($a -ge 480 -and $a -lt 540){$start=540};if($b -gt 1080 -and $b -lt 1141){$end=1080}}
-      $f=[Math]::Min($cap*60,[Math]::Max(0,[Math]::Min($end,1380)-[Math]::Max($start,360)-540-$e))
+      $f=[Math]::Min($cap*60,[Math]::Max(0,[Math]::Min($end,$endLimit)-[Math]::Max($start,360)-540-$e))
      }
     }
     if($x.holiday){
@@ -74,7 +74,7 @@ try{
    $limH=67*60;if($hourOn -eq '예'){$limH=[Math]::Min($limH,[Math]::Max(0,177*60-$qh))}
    $limM=$mealCap;if($mealOn -eq '예'){$limM=[Math]::Min($limM,[Math]::Max(0,60-$qm))}
    $acH=[Math]::Min($rawH,$limH);$acM=[Math]::Min($rawM,$limM);$qh+=$acH;$qm+=$acM;$qEventH+=[Math]::Min($rawH,67*60);$qEventM+=[Math]::Min($rawM,$mealCap)
-   $mr=if($m%3 -eq 0){17}else{1}
+   $mr=if($m%3 -eq 0){1+8*[int]($hourOn -eq '예')+8*[int]($mealOn -eq '예')}else{1}
    Near $sh.Range('F'+$sum).Value2 ($rawH/1440) 'raw monthly hours'
    Near $sh.Range('F'+($sum+1)).Value2 ([Math]::Max(0,$limH-$rawH)/1440) 'monthly hour under'
    Near $sh.Range('F'+($sum+2)).Value2 ([Math]::Max(0,$rawH-$limH)/1440) 'monthly hour over'
@@ -87,14 +87,15 @@ try{
    Near $sh.Range('H'+($sum+3)).Value2 $rawM 'monthly raw meal count'
    if($m%3 -eq 0){
     if($hourOn -eq '예'){Near $sh.Range('M5').Value2 ($qh/1440) 'quarter hours';Near $sh.Range('M6').Value2 ([Math]::Max(0,177*60-$qh)/1440) 'quarter hour under';Near $sh.Range('M7').Value2 ([Math]::Max(0,$qEventH-177*60)/1440) 'quarter hour over'}
-    else{for($r=1;$r -le 8;$r++){foreach($c in 'L','M'){Check (-not $sh.Range($c+$r).Value2) 'quarter hour hidden'}}}
-    if($mealOn -eq '예'){Near $sh.Range('M13').Value2 $qm 'quarter meals';Near $sh.Range('M14').Value2 ([Math]::Max(0,60-$qm)) 'quarter meal under';Near $sh.Range('M15').Value2 ([Math]::Max(0,$qEventM-60)) 'quarter meal over'}
-    else{for($r=9;$r -le 16;$r++){foreach($c in 'L','M'){Check (-not $sh.Range($c+$r).Value2) 'quarter meal hidden'}}}
+    else{Check (-not (@(1..18|ForEach-Object{$sh.Range('L'+$_).Value2}) -contains '분기초근합계')) 'quarter hour hidden'}
+    if($mealOn -eq '예'){$off=if($hourOn -eq '예'){8}else{0};Near $sh.Range('M'+($off+5)).Value2 $qm 'quarter meals';Near $sh.Range('M'+($off+6)).Value2 ([Math]::Max(0,60-$qm)) 'quarter meal under';Near $sh.Range('M'+($off+7)).Value2 ([Math]::Max(0,$qEventM-60)) 'quarter meal over'}
+    else{Check (-not (@(1..18|ForEach-Object{$sh.Range('L'+$_).Value2}) -contains '분기급량합계')) 'quarter meal hidden'}
+    for($r=1;$r -le 18;$r++){Check ([bool]$sh.Range('L'+$r).Value2 -eq ($r -le $mr+1)) 'compact daily scenario layout'}
     $qh=0;$qm=0;$qEventH=0;$qEventM=0
    }
   }
-  Write-Host "YEAR_MATRIX_SCENARIO_PASS=$scenarios CUMULATIVE=$checks cap=$cap duty=$duty quarterHours=$hourOn quarterMeals=$mealOn"
- }}}}
+  Write-Host "YEAR_MATRIX_SCENARIO_PASS=$scenarios CUMULATIVE=$checks cap=$cap duty=$duty quarterHours=$hourOn quarterMeals=$mealOn end=$endLimit"
+ }}}}}
  Write-Host "V33_YEAR_MATRIX_PASS=$checks SCENARIOS=$scenarios"
  $wb.Close($false);$wb=$null
 }catch{Write-Host $_.InvocationInfo.PositionMessage;Write-Host $_.ScriptStackTrace;throw}finally{if($null -ne $wb){try{$wb.Close($false)}catch{}};if($null -ne $xl){try{$xl.AutomationSecurity=$sec;$xl.Quit()}catch{};[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($xl)}}
