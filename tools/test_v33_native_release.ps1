@@ -21,6 +21,14 @@ function Set-Value($sh,[string]$ref,$value){
 function Month([int]$m){return $wb.Worksheets.Item($m.ToString()+'월')}
 function LastRow([int]$m){if($m -eq 2){return 30};if($m -in 4,6,9,11){return 31};return 32}
 function Calc{$xl.CalculateFullRebuild()}
+function RestoreRow($sh,[int]$row,$values){
+ for($col=1;$col -le 11;$col++){
+  $v=$values.GetValue($values.GetLowerBound(0),($values.GetLowerBound(1)+$col-1));$cell=$sh.Cells.Item($row,$col)
+  if($null -eq $v -or ($v -is [string] -and $v -eq '')){$cell.ClearContents()}
+  elseif($v -is [string]){$cell.Formula2=[string]$v}
+  else{$cell.Value2=[double]$v}
+ }
+}
 try{
  $xl=New-Object -ComObject Excel.Application
  $xl.Visible=$false;$xl.DisplayAlerts=$false
@@ -211,7 +219,7 @@ try{
   Set-Value $sh 'B2' $c[0];Set-Value $sh 'C2' $c[1];Set-Value $sh 'D2' $c[2];Set-Value $sh 'E2' $c[3];Calc
   foreach($a in 'F2','G2','H2'){Near $sh.Range($a).Value2 0 "bad attendance $a"}
  }
- $sh.Range('A2:K2').Formula2=$saved;$xl.EnableEvents=$true
+ RestoreRow $sh 2 $saved;$xl.EnableEvents=$true
  $sh.Range('C2:D2').ClearContents();Set-Value $sh 'B2' '휴일';Set-Value $sh 'E2' 0;Set-Value $cfg 'B2' 4
  foreach($case in @(@(8.5,9.75,1.25),@(17,18.5,1.5))){
   $sh.Range('C2:D2').ClearContents();Set-Value $sh 'C2' ($case[0]/24);Set-Value $sh 'D2' ($case[1]/24);Calc
@@ -222,7 +230,7 @@ try{
  foreach($a in 'F30','G30','H30'){Near $sh.Range($a).Value2 0 'nonexistent blank type excluded'}
  Set-Value $sh 'B30' '평일';Calc
  foreach($a in 'F30','G30','H30'){Near $sh.Range($a).Value2 0 'nonexistent date excluded'}
- $sh.Range('A30:K30').Formula2=$saved
+ RestoreRow $sh 30 $saved
  Set-Value $cfg 'B7' 20.5;Calc;Check ($sh.Range('H31').Value2 -eq '설정 오류') 'fractional meal cap rejected'
  Set-Value $cfg 'B7' 20;$cfg.Range('B10').ClearContents();Calc;Check ($sh.Range('H31').Value2 -eq '설정 오류') 'blank meal switch rejected'
  Set-Value $cfg 'B10' '아니오';Set-Value $cfg 'B11' 'typo';Calc;Check ($sh.Range('M2').Value2 -eq '설정 오류') 'invalid hour switch rejected'
