@@ -9,7 +9,7 @@ function DelProc($mod,[string]$p){$st=$mod.ProcStartLine($p,0);$ct=$mod.ProcCoun
 function VbaString([string]$s){return '"'+$s.Replace('"','""')+'"'}
 function RGB([int]$r,[int]$g,[int]$b){return $r+256*$g+65536*$b}
 function DV($range,[int]$type,$a,$b,[string]$message,[bool]$blank=$true){
- $dv=$range.Validation;$dv.Delete()
+ Write-Host ("DV "+$range.Worksheet.Name+" "+$range.Address()+" type "+$type);$dv=$range.Validation;$dv.Delete()
  if($type -eq 7 -or $type -eq 3){$dv.Add($type,1,1,$a)}else{$dv.Add($type,1,1,$a,$b)}
  $dv.IgnoreBlank=$blank;$dv.ShowInput=$false;$dv.InputTitle='';$dv.InputMessage='';$dv.ShowError=$true;$dv.ErrorTitle='입력 오류';$dv.ErrorMessage=$message
 }
@@ -24,6 +24,7 @@ try{
  $xl=New-Object -ComObject Excel.Application;$xl.Visible=$false;$xl.DisplayAlerts=$false;$security=$xl.AutomationSecurity;$xl.AutomationSecurity=3
  $wb=$xl.Workbooks.Open($dst);$xl.EnableEvents=$false;$xl.Calculation=-4135
  $cfg=$wb.Worksheets.Item('설정');$led=$wb.Worksheets.Item('급량');$active=$wb.ActiveSheet.Name
+ Write-Host 'settings start'
  $cfg.Range('A6').Value2='휴일근무수당';$cfg.Range('B6').Value2='아니오'
  foreach($a in 'E16','H16'){$cfg.Range($a).Value2='휴일근무수당'}
  $cfg.Range('F16').Value2='예';$cfg.Range('I16').Value2='아니오';$cfg.Range('K16').Value2='휴일근무수당을 받으면 예, 휴일초근으로 인정받으면 아니오'
@@ -45,12 +46,13 @@ try{
  foreach($a in 'B6','B10:B11','F16','I16'){DV $cfg.Range($a) 3 '예,아니오' $null '예 또는 아니오를 선택하세요.' $false}
  foreach($a in 'B7','B9'){DV $cfg.Range($a) 1 0 2147483647 '0 이상의 정수를 입력하세요.' $false}
  DV $cfg.Range('B8') 2 0 2208 '0~2208 시간 수치를 입력하세요.' $false
+ Write-Host 'settings complete'
  # Existing ledger is a genuine table. Preserve O/P (usage/balance), unlike monthly diagnostic columns.
  $led.Range('A2:N30').Interior.Pattern=-4142;$led.Range('Q2:Q30').Interior.Pattern=-4142
  DV $led.Range('B2:N30') 7 '=IFERROR(OR(B2="",AND($A2<>"",COUNT(B2)=1,B2>=0)),FALSE)' $null '사용처를 먼저 등록하고 0 이상의 금액을 입력하세요.'
  $lines=[Collections.Generic.List[string]]::new();$lines.Add('Public Sub V33RestoreMonth(ByVal sh As Worksheet, ByVal m As Long, ByVal lastRow As Long)')
  for($m=1;$m -le 12;$m++){
-  $sh=$wb.Worksheets.Item($m.ToString()+'월');$last=LastRow $m;$sum=$last+1
+  Write-Host ('month '+$m);$sh=$wb.Worksheets.Item($m.ToString()+'월');$last=LastRow $m;$sum=$last+1
   $sh.Range('A2:K'+$last).FormatConditions.Delete()
   $sh.Range('N1:O'+($sum+3)).Clear();$sh.Range('N:O').ColumnWidth=8.43
   # Remove white fills that conceal Excel's default gridlines, preserve header and calculated shading.
@@ -136,6 +138,8 @@ try{
  $xl.Run("'$($wb.Name)'!V33ApplyReset",2027,$true)|Out-Null
  $xl.CalculateFullRebuild();$wb.ForceFullCalculation=$true;$wb.Save();$wb.Close($false);$wb=$null
  Write-Host "CANDIDATE_SHA256=$((Get-FileHash -LiteralPath $dst).Hash)"
+}catch{
+ Write-Host ("BUILD_FAILURE="+$_.Exception.Message);Write-Host $_.InvocationInfo.PositionMessage;Write-Host $_.ScriptStackTrace;throw
 }finally{
  if($null -ne $wb){try{$wb.Close($false)}catch{}}
  if($null -ne $xl){try{$xl.AutomationSecurity=$security;$xl.Quit()}catch{};[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($xl)}
