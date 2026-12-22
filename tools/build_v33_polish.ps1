@@ -18,7 +18,11 @@ try{
  Write-Host ('ORIGINAL_OPEN='+$mod.Lines($mod.ProcStartLine('Workbook_Open',0),$mod.ProcCountLines('Workbook_Open',0)))
  foreach($p in 'V33Text','V33Same','V33NameValid','V33CaptureVendors','V33CaptureMonths','V33CaptureMonth','V33CaptureSettings','V33InputError','V33NumericValue','V33Minute','V33Blank','V33NumberRange','V33CheckSettings','V33CheckMonth','Workbook_SheetChange','V33CheckFixedCalendar','Workbook_BeforeSave','Workbook_SheetSelectionChange','V33UpdateVendors','V33RestoreLedger'){DelProc $mod $p}
  $mod.AddFromString((Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'v33_polish_events.bas')))
- PatchProc $mod 'Workbook_Open' {param($s) Repl $s '    V33FormatCompactSummaries' '    '' Summary layout is persisted; settings changes and regeneration refresh it.'}
+ PatchProc $mod 'Workbook_Open' {param($s)
+  $s=Repl $s '    V33FormatCompactSummaries' '    '' Summary layout is persisted; settings changes and regeneration refresh it.'
+  $s=Repl $s '    SetupRegenerateButton' ('    Dim btn As Shape' + [Environment]::NewLine + '    On Error Resume Next' + [Environment]::NewLine + '    Set btn = Me.Worksheets("설정").Shapes("btnRegenerate")' + [Environment]::NewLine + '    On Error GoTo 0' + [Environment]::NewLine + '    If btn Is Nothing Then SetupRegenerateButton')
+  $s
+ }
  $mod=$wb.VBProject.VBComponents.Item('V33Hardening').CodeModule
  $mod.DeleteLines(1,$mod.CountOfLines);$mod.AddFromString((Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'v33_polish.bas')))
  $mod=$wb.VBProject.VBComponents.Item('Module1').CodeModule
@@ -30,9 +34,10 @@ try{
  $mod=$wb.VBProject.VBComponents.Item('V33CompactLayout').CodeModule
  PatchProc $mod 'V33CompactRestore' {param($s)
   $s=Repl $s 'For r = 1 To 18' 'For r = 1 To 16'
-  $s=Repl $s '    V33StyleCompactSheet sh' ('    sh.Range("L17:M18").ClearContents' + [Environment]::NewLine + '    V33StyleCompactSheet sh')
+  $s=Repl $s '    V33StyleCompactSheet sh' ('    sh.Range("L17:M18").ClearContents' + [Environment]::NewLine + '    sh.Range("L17:M18").ClearFormats' + [Environment]::NewLine + '    V33StyleCompactSheet sh')
   $s
  }
+ PatchProc $mod 'V33StyleCompactSheet' {param($s) Repl $s '        last = 18' '        last = 16'}
  PatchProc $mod 'V33RefreshFebruaryGrid' {param($s)
   $s=Repl $s '    sh.Range("A30:H30").Borders.LineStyle = xlNone' ('    V33MonthPresentation sh, 30' + [Environment]::NewLine + '    sh.Range("A30:H30").Borders.LineStyle = xlNone')
   $s
@@ -56,6 +61,13 @@ try{
  $wb.Save();$wb.Close($false);$wb=$null
  # Check cold reopen without writing a cell or recalculating explicitly.
  $wb=$xl.Workbooks.Open($dst,0,$false);Write-Host ('OPEN_SAVED_AFTER='+$wb.Saved)
+ $btn=$wb.Worksheets.Item('설정').Shapes.Item('btnRegenerate')
+ Write-Host ('REGENERATE_ACTION='+$btn.OnAction)
+ if([string]$btn.OnAction -notmatch 'RegenerateAllMonthB'){throw 'Regeneration button binding missing'}
+ $wb.Close($false);$wb=$null
+ $xl.EnableEvents=$false;$xl.AutomationSecurity=3
+ $wb=$xl.Workbooks.Open($dst,0,$false);Write-Host ('OPEN_SAVED_WITH_EVENTS_DISABLED='+$wb.Saved)
+ $xl.EnableEvents=$true
  $wb.Close($false);$wb=$null
  Write-Host "POLISH_SHA256=$((Get-FileHash -LiteralPath $dst).Hash.ToLowerInvariant())"
 }catch{Write-Host $_.InvocationInfo.PositionMessage;Write-Host $_.ScriptStackTrace;throw}

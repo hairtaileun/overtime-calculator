@@ -38,6 +38,18 @@ try{
  $xl=New-Object -ComObject Excel.Application;$xl.Visible=$false;$xl.DisplayAlerts=$false;$sec=$xl.AutomationSecurity;$xl.AutomationSecurity=1
  Log 'excel' @{version=$xl.Version;build=$xl.Build}
 
+ # Check the actual no-edit open before setting Calculation, which can itself mark the file changed.
+ $script:wb=$xl.Workbooks.Open($path,0,$false)
+ $script:case='open without edits'
+ Test 'fresh workbook opens clean' ([bool]$wb.Saved) @{saved=$wb.Saved;forceFull=$wb.ForceFullCalculation}
+ $wb.Close($false);$script:wb=$null
+ OpenCase 'edit save status' {
+  $s=M 1;Put $s 'I2' 'normal edit'
+  Test 'real edit becomes unsaved' (-not $wb.Saved) @{saved=$wb.Saved}
+  $wb.Save();Test 'save completes' ([bool]$wb.Saved) @{saved=$wb.Saved}
+  $file=$wb.FullName;$wb.Close($false);$script:wb=$xl.Workbooks.Open($file,0,$false)
+  Test 'reopen remains clean with recorded edit' ($wb.Saved -and (V (M 1) 'I2') -ceq 'normal edit') @{saved=$wb.Saved;memo=V (M 1) 'I2'}
+ }
  OpenCase 'normal direct input and manual exclusion in all months' {
   $n=0;$z=Ledger;$name=V $z 'A2';$cfg=Cfg
   foreach($m in 1..12){

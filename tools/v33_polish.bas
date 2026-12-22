@@ -259,16 +259,15 @@ End Sub
 
 ' Snapshot constant text as explicitly quoted Excel literals, not parseable formulas.
 Public Function V33TypedSnapshot(ByVal rg As Range) As Variant
-    Dim data As Variant, texts As Range, c As Range
-    data = rg.Formula2
-    On Error Resume Next
-    Set texts = rg.SpecialCells(xlCellTypeConstants, xlTextValues)
-    On Error GoTo 0
-    If Not texts Is Nothing Then
-        For Each c In texts.Cells
-            data(c.Row - rg.Row + 1, c.Column - rg.Column + 1) = "'" & CStr(c.Value2)
+    Dim data As Variant, values As Variant, r As Long, c As Long
+    data = rg.Formula2: values = rg.Value2
+    For r = 1 To UBound(data, 1)
+        For c = 1 To UBound(data, 2)
+            If VarType(values(r, c)) = vbString Then
+                If Not rg.Cells(r, c).HasFormula Then data(r, c) = "'" & CStr(values(r, c))
+            End If
         Next c
-    End If
+    Next r
     V33TypedSnapshot = data
 End Function
 

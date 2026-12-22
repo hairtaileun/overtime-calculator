@@ -47,7 +47,8 @@ try{
     $on=$r -le $mr+1;Check ([bool]$sh.Range('L'+$r).Value2 -eq $on) "compact $h $meal $m $r"
     $fmt=$sh.Range('M'+$r).DisplayFormat.NumberFormat
     $shouldTime=($r -in $mr,($mr+1)) -or ($h -eq '예' -and $r -ge 2 -and $r -le 7)
-    if($shouldTime){Check ($fmt -eq '[h]:mm') "time format $h $meal $m $r $fmt"}
+    if($r -ge 17){Check ($fmt -eq 'General' -and $null -eq $sh.Range('M'+$r).Value2 -and -not $sh.Range('M'+$r).HasFormula) 'unused tail truly blank'}
+    elseif($shouldTime){Check ($fmt -eq '[h]:mm') "time format $h $meal $m $r $fmt"}
     else{Check ($fmt -eq '0') "count/empty format $h $meal $m $r $fmt"}
     if(-not $on){
      Check (-not $sh.Range('M'+$r).Value2) 'trailing calculation empty'
