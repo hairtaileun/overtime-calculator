@@ -39,7 +39,7 @@ try{
  PastePreset $cfg 'F' $default
  foreach($h in '아니오','예'){foreach($meal in '아니오','예'){
   SetV $cfg 'B11' $h;SetV $cfg 'B10' $meal;Calc
-  $hoursN=if($h -eq '예'){8}else{0};$mealsN=if($meal -eq '예'){8}else{0};$mr=1+$hoursN+$mealsN
+  $hoursN=if($h -eq '예'){7}else{0};$mealsN=if($meal -eq '예'){7}else{0};$mr=1+$hoursN+$mealsN
   foreach($m in 3,6,9,12){
    $sh=$wb.Worksheets.Item($m.ToString()+'월');$sh.Activate()
    Check ($sh.Range('L'+$mr).Value2 -eq '월상한시간' -and $sh.Range('L'+($mr+1)).Value2 -eq '월인정시간') 'month summary follows applied blocks'
@@ -59,10 +59,10 @@ try{
   }
  }}
  # Reset while compact layout active, including damaged summary formula and leap calendar; no saved changes.
- SetV $cfg 'B10' '예';SetV $cfg 'B11' '아니오';SetV $s 'M9' 99
+ SetV $cfg 'B10' '예';SetV $cfg 'B11' '아니오';SetV $s 'M8' 99
  $xl.Run("'$($wb.Name)'!V33ApplyReset",2028,$true)|Out-Null;Calc
- Check ($s.Range('M9').HasFormula -and $s.Range('L9').Value2 -eq '월상한시간') 'compact formulas repaired'
- Near $s.Range('M9').Value2 (67/24) 'restored monthly cap'
+ Check ($s.Range('M8').HasFormula -and $s.Range('L8').Value2 -eq '월상한시간') 'compact formulas repaired'
+ Near $s.Range('M8').Value2 (67/24) 'restored monthly cap'
  Check ($wb.Worksheets.Item('2월').Range('A30').Value2 -is [double]) 'leap year'
  $wb.Close($false);$wb=$null;Write-Host "V33_COMPACT_PASS=$checks"
 }catch{Write-Host $_.InvocationInfo.PositionMessage;Write-Host $_.ScriptStackTrace;throw}

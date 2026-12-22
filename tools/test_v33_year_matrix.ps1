@@ -74,11 +74,11 @@ try{
    $limH=67*60;if($hourOn -eq '예'){$limH=[Math]::Min($limH,[Math]::Max(0,177*60-$qh))}
    $limM=$mealCap;if($mealOn -eq '예'){$limM=[Math]::Min($limM,[Math]::Max(0,60-$qm))}
    $acH=[Math]::Min($rawH,$limH);$acM=[Math]::Min($rawM,$limM);$qh+=$acH;$qm+=$acM;$qEventH+=[Math]::Min($rawH,67*60);$qEventM+=[Math]::Min($rawM,$mealCap)
-   $mr=if($m%3 -eq 0){1+8*[int]($hourOn -eq '예')+8*[int]($mealOn -eq '예')}else{1}
+   $mr=if($m%3 -eq 0){1+7*[int]($hourOn -eq '예')+7*[int]($mealOn -eq '예')}else{1}
    Near $sh.Range('F'+$sum).Value2 ($rawH/1440) 'raw monthly hours'
    Near $sh.Range('F'+($sum+1)).Value2 ([Math]::Max(0,$limH-$rawH)/1440) 'monthly hour under'
    Near $sh.Range('F'+($sum+2)).Value2 ([Math]::Max(0,$rawH-$limH)/1440) 'monthly hour over'
-   Near $sh.Range('F'+($sum+3)).Value2 $rawDuty 'monthly separate duty count'
+   if($duty -eq '예'){Near $sh.Range('F'+($sum+3)).Value2 $rawDuty 'monthly separate duty count'}else{Check ($sh.Range('F'+($sum+3)).Value2 -eq '') 'monthly separate duty hidden'}
    Near $sh.Range('M'+$mr).Value2 ($limH/1440) 'monthly hours limit'
    Near $sh.Range('M'+($mr+1)).Value2 ($acH/1440) 'monthly accepted hours'
    Near $sh.Range('H'+$sum).Value2 $acM 'monthly accepted meal count'
@@ -88,7 +88,7 @@ try{
    if($m%3 -eq 0){
     if($hourOn -eq '예'){Near $sh.Range('M5').Value2 ($qh/1440) 'quarter hours';Near $sh.Range('M6').Value2 ([Math]::Max(0,177*60-$qh)/1440) 'quarter hour under';Near $sh.Range('M7').Value2 ([Math]::Max(0,$qEventH-177*60)/1440) 'quarter hour over'}
     else{Check (-not (@(1..18|ForEach-Object{$sh.Range('L'+$_).Value2}) -contains '분기초근합계')) 'quarter hour hidden'}
-    if($mealOn -eq '예'){$off=if($hourOn -eq '예'){8}else{0};Near $sh.Range('M'+($off+5)).Value2 $qm 'quarter meals';Near $sh.Range('M'+($off+6)).Value2 ([Math]::Max(0,60-$qm)) 'quarter meal under';Near $sh.Range('M'+($off+7)).Value2 ([Math]::Max(0,$qEventM-60)) 'quarter meal over'}
+    if($mealOn -eq '예'){$off=if($hourOn -eq '예'){7}else{0};Near $sh.Range('M'+($off+5)).Value2 $qm 'quarter meals';Near $sh.Range('M'+($off+6)).Value2 ([Math]::Max(0,60-$qm)) 'quarter meal under';Near $sh.Range('M'+($off+7)).Value2 ([Math]::Max(0,$qEventM-60)) 'quarter meal over'}
     else{Check (-not (@(1..18|ForEach-Object{$sh.Range('L'+$_).Value2}) -contains '분기급량합계')) 'quarter meal hidden'}
     for($r=1;$r -le 18;$r++){Check ([bool]$sh.Range('L'+$r).Value2 -eq ($r -le $mr+1)) 'compact daily scenario layout'}
     $qh=0;$qm=0;$qEventH=0;$qEventM=0

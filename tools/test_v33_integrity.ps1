@@ -81,7 +81,7 @@ try{
  RestoreRow $s 2 $saved;$xl.EnableEvents=$true;Calc
  # Holiday compensation inverted: existing calculation and separate count.
  SetV $s 'B2' '휴일';SetV $s 'C2' (7/24);SetV $s 'D2' (10/24);SetV $cfg 'B6' '아니오';Calc
- Numeric $s 'F2' (3/24) 'holiday without allowance overtime';Numeric $s 'G2' 1 'holiday without allowance meal';Numeric $s 'F36' 0 'no separate duty'
+ Numeric $s 'F2' (3/24) 'holiday without allowance overtime';Numeric $s 'G2' 1 'holiday without allowance meal';OK ($s.Range('E36').Value2 -eq '' -and $s.Range('F36').Value2 -eq '') 'no separate duty'
  SetV $cfg 'B6' '예';Calc;Numeric $s 'F2' 0 'holiday with allowance no overtime';Numeric $s 'G2' 0 'holiday with allowance no meal';Numeric $s 'F36' 1 'holiday with allowance counted'
  $s.Range('D2').ClearContents();Calc;Numeric $s 'F36' 1 'single start holiday counts'
  SetV $cfg 'B6' '아니오'
