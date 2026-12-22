@@ -50,8 +50,8 @@ try{
  $link=$cfg.Range('E13:K13');$link.Merge()
  $cfg.Hyperlinks.Add($cfg.Range('E13'),'https://github.com/hairtaileun/overtime-calculator','', '최신 배포본 다운로드','최신 버전 다운로드: https://github.com/hairtaileun/overtime-calculator')|Out-Null
  $link.Font.Name='맑은 고딕';$link.Font.Size=10;$link.VerticalAlignment=-4108;$link.HorizontalAlignment=-4131;$link.RowHeight=23
- $cfg.Range('E21').Value2='E열 제외시간은 평일 01:00, 휴일 00:00이 기본입니다. 추가 공제가 있으면 서식을 지울 필요 없이 기존 수식 위에 총 제외시간(HH:MM)을 직접 입력하세요. 예: 평일 기본 1시간 + 추가 30분은 01:30. 평일/휴일 구분을 바꾸거나 재생성하면 기본값으로 복원됩니다.'
- $cfg.Range('E21:K21').RowHeight=54
+ $cfg.Range('E21').Value2='E열 제외시간은 평일 01:00, 휴일 00:00이 기본입니다. 추가 공제가 있으면 서식을 지울 필요 없이 기존 수식 위에 총 제외시간(HH:MM)을 직접 입력하세요. 예: 평일 기본 1시간 + 추가 30분은 01:30. 서식을 지워도 유효한 시간값이면 계산되지만 테두리·표시형식 보존을 위해 직접 덮어쓰세요. 평일/휴일 구분을 바꾸거나 재생성하면 기본값으로 복원됩니다.'
+ $cfg.Range('E21:K21').RowHeight=66
  $cfg.Range('E24').Value2='하단 인정초근은 일일 초과근무 인정시간의 합계(월·분기 상한 적용 전)입니다. 우측 월인정시간은 월·분기 상한 적용 후 실제 인정시간입니다. 상한미달 및 상한초과도 확인합니다.'
  $cfg.Range('E24:K24').RowHeight=42
  $cfg.Range('E28').Value2='급량 시트에 사용처와 이월금·월별 신청금액을 등록합니다. 첫 행 필터는 자동 확장되는 장부 표의 정렬·조회용입니다. 각 월 J열 사용처를 먼저 선택하고 K열에 사용금액을 입력하며, 잔여금은 급량 P열에서 확인합니다.'
