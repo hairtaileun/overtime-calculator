@@ -117,8 +117,10 @@ try{
     @{l=($mealLabels+$monthLabels);v=($meals+$monthValues)},
     @{l=($hourLabels+$mealLabels+$monthLabels);v=($hours+$meals+$monthValues)}
    )
+   $sh.Columns.Item('L').ColumnWidth=$wb.Worksheets.Item('1월').Columns.Item('L').ColumnWidth
+   $sh.Columns.Item('M').ColumnWidth=$wb.Worksheets.Item('1월').Columns.Item('M').ColumnWidth
    $z=$sh.Range('L1:M18');$z.FormatConditions.Delete();$z.ClearFormats();$z.Interior.Pattern=-4142;$z.Borders.LineStyle=-4142
-   $z.Font.Name='맑은 고딕';$z.Font.Size=10;$z.Font.Color=(RGB 35 48 61);$z.VerticalAlignment=-4108;$z.HorizontalAlignment=-4108
+   $z.Font.Name='맑은 고딕';$z.Font.Size=11;$z.Font.Color=(RGB 33 47 61);$z.VerticalAlignment=-4108;$z.HorizontalAlignment=-4108
    for($i=0;$i -lt 18;$i++){
     $r=$i+1
     foreach($which in 'l','v'){
