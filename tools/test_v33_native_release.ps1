@@ -42,7 +42,7 @@ try{
   Check ($cfg.Range($a).Validation.ShowError -and -not $cfg.Range($a).Validation.IgnoreBlank) "$a validation"
  }
  Check ($cfg.Range('A10').Value2 -ceq '급량분기상한적용' -and $cfg.Range('A11').Value2 -ceq '초근분기상한적용') 'independent captions'
- Check ($cfg.Range('B6').Value2 -ceq '아니오' -and $cfg.Range('A6').Value2 -ceq '휴일근무수당') 'inverted holiday default'
+ Check ($cfg.Range('B6').Value2 -ceq '예' -and $cfg.Range('A6').Value2 -ceq '휴일근무수당') 'inverted holiday default'
  Near $cfg.Range('B2').Value2 8 'daily cap'
  Near $cfg.Range('B3').Value2 67 'monthly hour cap'
  Near $cfg.Range('B7').Value2 20 'monthly meal cap'
@@ -51,7 +51,8 @@ try{
  Near $cfg.Range('B1').Value2 2027 'default year'
  Near $cfg.Range('B15').Value2 2027 'calendar year'
  Near $cfg.Range('B4').Value2 (6/24) 'start time'
- Near $cfg.Range('B5').Value2 (23/24) 'end time'
+ Near $cfg.Range('B5').Value2 (20/24) 'end time'
+ Set-Value $cfg 'B5' (23/24);Set-Value $cfg 'B6' '아니오'
  $holidayDates=@('0101','0208','0209','0301','0503','0505','0513','0719','0816','0914','0915','0916','1004','1011','1227')
  $holidays=0
  for($m=1;$m -le 12;$m++){
@@ -96,24 +97,27 @@ try{
     Near $sh.Range('G2').Value2 1 "$mode $m morning meal"
     Near $sh.Range('H2').Value2 1 "$mode $m evening meal"
     Near $sh.Range('F'+$sum).Value2 (75/24) "$mode $m raw hours"
-    $capRow=if($m%3 -eq 0){17}else{1}
+    $capRow=if($m%3 -eq 0){1+8*[int]($hoursOn -eq '예')+8*[int]($mealOn -eq '예')}else{1}
     Near $sh.Range('M'+$capRow).Value2 ($hourCap/24) "$mode $m applied cap"
     Near $sh.Range('M'+($capRow+1)).Value2 ($hourCap/24) "$mode $m accepted hours"
     Near $sh.Range('F'+($sum+2)).Value2 ((75-$hourCap)/24) "$mode $m unrecognized hours"
     Near $sh.Range('H'+$sum).Value2 $mealAccepted "$mode $m accepted meals"
     Near $sh.Range('H'+($sum+2)).Value2 (50-$mealAccepted) "$mode $m rejected meals"
     if($pos -eq 2){
+     $mealOffset=if($hoursOn -eq '예'){8}else{0}
+     for($r=1;$r -le 18;$r++){Check ([bool]$sh.Range('L'+$r).Value2 -eq ($r -le $capRow+1)) "$mode $m compact label $r"}
+     Check ($sh.Range('L'+$capRow).Value2 -eq '월상한시간') 'monthly cap label follows applied sections'
      if($mealOn -eq '예'){
-      Near $sh.Range('M10').Value2 $mealCap "$mode $m first month meals"
-      Near $sh.Range('M11').Value2 $mealCap "$mode $m second month meals"
-      Near $sh.Range('M12').Value2 $mealAccepted "$mode $m third month meals"
-      Near $sh.Range('M13').Value2 (2*$mealCap+$mealAccepted) "$mode $m quarter meals"
-      Check ($sh.Range('M16').Value2 -ceq $mealOn) "$mode $m meal status"
-      Near $sh.Range('M9').Value2 60 "$mode $m meal ceiling"
-      Near $sh.Range('M14').Value2 0 "$mode $m quarter meal under"
-      Near $sh.Range('M15').Value2 ([Math]::Max(0,3*$mealCap-60)) "$mode $m quarter-only meal excess"
+      Near $sh.Range(('M'+($mealOffset+2))).Value2 $mealCap "$mode $m first month meals"
+      Near $sh.Range(('M'+($mealOffset+3))).Value2 $mealCap "$mode $m second month meals"
+      Near $sh.Range(('M'+($mealOffset+4))).Value2 $mealAccepted "$mode $m third month meals"
+      Near $sh.Range(('M'+($mealOffset+5))).Value2 (2*$mealCap+$mealAccepted) "$mode $m quarter meals"
+      Check ($sh.Range(('M'+($mealOffset+8))).Value2 -ceq $mealOn) "$mode $m meal status"
+      Near $sh.Range(('M'+($mealOffset+1))).Value2 60 "$mode $m meal ceiling"
+      Near $sh.Range(('M'+($mealOffset+6))).Value2 0 "$mode $m quarter meal under"
+      Near $sh.Range(('M'+($mealOffset+7))).Value2 ([Math]::Max(0,3*$mealCap-60)) "$mode $m quarter-only meal excess"
      }else{
-      for($r=9;$r -le 16;$r++){foreach($col in 'L','M'){Check ([string]::IsNullOrEmpty([string]$sh.Range($col+$r).Value2)) "$mode $m $col$r meal block blank"}}
+      Check (-not (@(1..18|ForEach-Object{$sh.Range('L'+$_).Value2}) -contains '분기급량합계')) 'disabled meal section absent'
      }
      if($hoursOn -eq '예'){
       Near $sh.Range('M2').Value2 (67/24) "$mode $m month1 recognized hours"
@@ -125,7 +129,7 @@ try{
       Near $sh.Range('M6').Value2 0 "$mode $m quarter hour under"
       Near $sh.Range('M7').Value2 (24/24) "$mode $m quarter-only hour excess"
      }else{
-      for($r=1;$r -le 8;$r++){foreach($col in 'L','M'){Check ([string]::IsNullOrEmpty([string]$sh.Range($col+$r).Value2)) "$mode $m $col$r hour block blank"}}
+      Check (-not (@(1..18|ForEach-Object{$sh.Range('L'+$_).Value2}) -contains '분기초근합계')) 'disabled hour section absent'
      }
     }
    }
@@ -147,8 +151,8 @@ try{
  Near $sh.Range('M7').Value2 0 'low first month quarter hours excess'
  # Toggle both directions independently with populated months and reduced cap.
  Set-Value $cfg 'B11' '아니오';Calc
- Near $sh.Range('M13').Value2 40 'meal cap retained while overtime cap disabled'
- Check (-not $sh.Range('M5').Value2) 'overtime aggregate blank while cap off'
+ Near $sh.Range('M5').Value2 40 'meal cap retained while overtime cap disabled'
+ Check ($sh.Range('L5').Value2 -eq '분기급량합계') 'only meal summary moved to top'
  Set-Value $cfg 'B10' '아니오';Calc
  Check (-not $sh.Range('M13').Value2) 'disabled meal quarter presentation blank'
  Set-Value $cfg 'B11' '예';Calc

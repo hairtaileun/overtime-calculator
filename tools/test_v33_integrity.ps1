@@ -6,7 +6,14 @@ $xl=$null;$wb=$null;$checks=0
 function OK($condition,[string]$label){if(-not $condition){throw "FAIL $label"};$script:checks++;Write-Host "PASS $label"}
 function SetV($s,$a,$v){if($v -is [string]){$s.Range($a).Value2=[string]$v}else{$s.Range($a).Value2=[double]$v}}
 function SetMatrix($range,$values){
- $range.GetType().InvokeMember('Value2',[Reflection.BindingFlags]::SetProperty,$null,$range,[object[]](,$values))|Out-Null
+ $sh=$range.Worksheet;$sh.Activate();$rows=$values.GetLength(0);$cols=$values.GetLength(1)
+ $stage=$sh.Range('S100').Resize($rows,$cols);$stage.ClearFormats()
+ for($i=0;$i -lt $rows;$i++){for($j=0;$j -lt $cols;$j++){
+  $val=$values.GetValue($i,$j);$cell=$stage.Cells.Item($i+1,$j+1)
+  if($val -is [string]){$cell.NumberFormat='@';$cell.Value2=[string]$val;OK ($cell.Value2 -ceq $val) 'native paste source text'}
+  else{$cell.Value2=[double]$val;OK ([math]::Abs([double]$cell.Value2-$val) -lt 1e-7) 'native paste source number'}
+ }}
+ $stage.Copy();$range.PasteSpecial(-4163);$xl.CutCopyMode=0;$stage.Clear()
 }
 function Calc{$xl.CalculateFullRebuild()}
 function RestoreRow($sh,[int]$row,$values){
@@ -22,7 +29,7 @@ try{
  $xl=New-Object -ComObject Excel.Application;$xl.Visible=$false;$xl.DisplayAlerts=$false;$sec=$xl.AutomationSecurity;$xl.AutomationSecurity=1
  $wb=$xl.Workbooks.Open($p,0,$true);$cfg=$wb.Worksheets.Item('설정');$led=$wb.Worksheets.Item('급량');$s=$wb.Worksheets.Item('1월');$feb=$wb.Worksheets.Item('2월')
  OK ($cfg.Range('B2').NumberFormat -eq '0' -and $cfg.Range('B3').NumberFormat -eq '0') 'integer cap display'
- OK ($cfg.Range('B6').Value2 -eq '아니오' -and $cfg.Range('A6').Value2 -eq '휴일근무수당') 'holiday allowance default'
+ OK ($cfg.Range('B6').Value2 -eq '예' -and $cfg.Range('A6').Value2 -eq '휴일근무수당') 'holiday allowance default'
  foreach($sh in $wb.Worksheets){$sh.Activate();OK $xl.ActiveWindow.DisplayGridlines "$($sh.Name) gridlines"}
  for($m=1;$m -le 12;$m++){
   $sh=$wb.Worksheets.Item($m.ToString()+'월');$last=if($m -eq 2){30}elseif($m -in 4,6,9,11){31}else{32}
@@ -32,6 +39,7 @@ try{
   OK ($sh.Range('C2').NumberFormat -eq 'hh:mm' -and $sh.Range('D2').NumberFormat -eq 'hh:mm') "$m minute display"
  }
  foreach($a in 'B1','B2','B3','B4','B5','B6','B7','B8','B9','B10','B11'){OK ($cfg.Range($a).Validation.ShowError -and -not $cfg.Range($a).Validation.ShowInput) "settings $a stop no memo"}
+ SetV $cfg 'B5' (23/24);SetV $cfg 'B6' '아니오'
  # Native data-validation predicates, then event-level restore of invalid changes.
  SetV $s 'B2' '평일';SetV $s 'C2' (7/24);SetV $s 'D2' (20/24)
  SetV $s 'C2' (25201/86400);Numeric $s 'C2' (7/24) 'seconds rejected'
@@ -42,6 +50,8 @@ try{
  $s.Range('C2').Formula='=NA()';Numeric $s 'C2' (7/24) 'Excel error rejected'
  SetV $s 'E2' (-1/24);Numeric $s 'E2' (1/24) 'negative exclusion rejected'
  SetV $s 'B2' 'typo';OK ($s.Range('B2').Value2 -eq '평일') 'invalid day type rejected'
+ $arr=New-Object 'object[,]' 1,2;$arr[0,0]=6/24;$arr[0,1]=21/24;SetMatrix ($s.Range('C2:D2')) $arr;Calc;Numeric $s 'C2' (6/24) 'valid native paste start';Numeric $s 'D2' (21/24) 'valid native paste end'
+ SetV $s 'C2' (7/24);SetV $s 'D2' (20/24)
  # Paste invalid second together with a valid modification: restore whole range.
  $arr=New-Object 'object[,]' 1,2;$arr[0,0]=6/24;$arr[0,1]=72001/86400;SetMatrix ($s.Range('C2:D2')) $arr;Calc
  Numeric $s 'C2' (7/24) 'compound paste entire restore start';Numeric $s 'D2' (20/24) 'compound paste entire restore end'
@@ -52,6 +62,7 @@ try{
  SetV $feb 'C30' (7/24);OK (-not $feb.Range('C30').Value2) 'nonexistent time rejected'
  SetV $cfg 'B2' 8.5;Numeric $cfg 'B2' 8 'fractional daily cap rejected'
  SetV $cfg 'B3' (67/24);Numeric $cfg 'B3' 67 'Excel time serial cap rejected'
+ SetV $cfg 'B8' 177.5;Numeric $cfg 'B8' 177 'fractional quarter cap rejected'
  SetV $cfg 'B4' (23.5/24);Numeric $cfg 'B4' (6/24) 'start after end rejected'
  SetV $cfg 'B10' 'typo';OK ($cfg.Range('B10').Value2 -eq '아니오') 'invalid quarter switch rejected'
  SetV $s 'K2' 7000;OK (-not $s.Range('K2').Value2) 'orphan monthly amount rejected'
