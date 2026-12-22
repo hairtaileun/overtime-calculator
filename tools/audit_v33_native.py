@@ -6,8 +6,8 @@ from pathlib import Path
 
 P=Path("2027초과v3.3.xlsm")
 NS={"x":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-VBA_SHA="ef7ac08efa0cbce41fa314928684d9c9aefe84ccfd9347d032bb7fd9518df882"
-EXPECTED_SHA="2d3366ef6584be03a2dfc3887599b4fb82ed0b41b8057ab9c82d33baab705091"
+VBA_SHA="22e2fdbbc7ce73426836a087d763db2e93f88472dd623ea63e4350a14af4ea1c"
+EXPECTED_SHA="66c820b647e54fae4001f60bd9518c4d8c55b6cbaed79e4d284c84fcab0e0d6c"
 def need(x,msg):
     if not x: raise AssertionError(msg)
     print("V33_AUDIT_PASS",msg)
@@ -86,11 +86,13 @@ def main():
             doc=ET.fromstring(z.read(f"xl/worksheets/sheet{i}.xml"))
             d=cells(doc)
             need(doc.find("x:sheetProtection",NS) is None,f"editable-sheet-{i}")
+            need(all(v.get("showGridLines","1")=="1" for v in doc.findall("x:sheetViews/x:sheetView",NS)),f"gridlines-{i}")
+            need(all(v.get("showInputMessage","0")!="1" for v in doc.findall("x:dataValidations/x:dataValidation",NS)),f"no-input-memos-{i}")
             need(not any(c.get("t")=="e" for c in d.values()),f"no-cached-errors-{i}")
             def v(a):return content(d.get(a),shared)
             def f(a):return formula(d.get(a))
             if i==1:
-                for a,e in {"B1":"2027","B2":"8","B3":"67","B7":"20","B8":"177","B9":"60","B10":"아니오","B11":"아니오","B12":"정상","B13":"정상","B14":"정상","B15":"2027"}.items():need(v(a)==e,a)
+                for a,e in {"B1":"2027","B2":"8","B3":"67","B6":"아니오","B7":"20","B8":"177","B9":"60","B10":"아니오","B11":"아니오","B12":"정상","B13":"정상","B14":"정상","B15":"2027"}.items():need(v(a)==e,a)
                 need(abs(float(v("B4"))-6/24)<1e-9 and abs(float(v("B5"))-23/24)<1e-9,"recognition-hours")
             elif i==2:
                 need(any(n.startswith("xl/tables/table") for n in z.namelist()),"expandable-vendor-table")
@@ -98,10 +100,14 @@ def main():
                 need(all(not v(f"{c}{r}") for c in "BCDEFGHIJKLMNQ" for r in range(2,31)),"clean-ledger")
             else:
                 m=i-2; last=30 if m==2 else 31 if m in (4,6,9,11) else 32
+                need(not any(v(a) or f(a) for a in d if re.fullmatch(r"[NO]\d+",a)),f"diagnostic-columns-removed-{m}")
+                need(all(v(f"E{last+1+i}")==label and not v(f"D{last+1+i}") for i,label in enumerate(("발생초근","상한미달","상한초과","휴근"))),f"summary-labels-{m}")
+                if m%3==0:
+                    need(all(not v(f"{c}{r}") and f(f"{c}{r}") for c in "LM" for r in range(1,17)),f"quarter-blocks-blank-{m}")
                 for r in range(2,last+1):
                     need(all(not v(f"{c}{r}") for c in "CDIJK"),f"clean-{m}-{r}")
                     need(f(f"E{r}")==f'IF($B{r}="평일",TIME(1,0,0),0)',f"exclusion-{m}-{r}")
-                    need(all(f(f"{c}{r}") for c in "FGHNO"),f"formula-{m}-{r}")
+                    need(all(f(f"{c}{r}") for c in "FGH"),f"formula-{m}-{r}")
                     if m==2 and r==30:need(v(f"B{r}")=="" and v(f"A{r}")=="","nonleap-empty");continue
                     dt=date(2027,m,r-1)
                     need(not f(f"A{r}") and int(float(v(f"A{r}")))==(dt-date(1899,12,30)).days,f"numeric-date-{m}-{r}")
