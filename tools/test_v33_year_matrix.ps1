@@ -28,9 +28,9 @@ try{
    $e=if($holiday){@(0,0,30,60,90)[$rng.Next(5)]}else{@(0,30,60,60,90,120)[$rng.Next(6)]}
    $mode=($d+$m)%11
    if($mode -eq 0){$a=$null;$b=$null}elseif($mode -eq 1){$b=$null}elseif($mode -eq 2){$a=$null}
-   $arr[$d-1,0]=if($null -eq $a){$null}else{[double]$a/1440}
-   $arr[$d-1,1]=if($null -eq $b){$null}else{[double]$b/1440}
-   $arr[$d-1,2]=[double]$e/1440
+   $arr[($d-1),0]=if($null -eq $a){$null}else{[double]$a/1440}
+   $arr[($d-1),1]=if($null -eq $b){$null}else{[double]$b/1440}
+   $arr[($d-1),2]=[double]$e/1440
    $spec["$m-$d"]=@{holiday=$holiday;a=$a;b=$b;e=$e}
   }
   SetMatrix ($sh.Range('C2:E'+($days+1))) $arr
