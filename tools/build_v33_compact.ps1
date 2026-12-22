@@ -118,7 +118,7 @@ try{
     @{l=($hourLabels+$mealLabels+$monthLabels);v=($hours+$meals+$monthValues)}
    )
    $z=$sh.Range('L1:M18');$z.FormatConditions.Delete();$z.ClearFormats();$z.Interior.Pattern=-4142;$z.Borders.LineStyle=-4142
-   $z.Font.Name='맑은 고딕';$z.Font.Size=10;$z.Font.Color=(RGB 35 48 61);$z.VerticalAlignment=-4108;$z.HorizontalAlignment=-4108;$z.NumberFormat='General'
+   $z.Font.Name='맑은 고딕';$z.Font.Size=10;$z.Font.Color=(RGB 35 48 61);$z.VerticalAlignment=-4108;$z.HorizontalAlignment=-4108
    for($i=0;$i -lt 18;$i++){
     $r=$i+1
     foreach($which in 'l','v'){
