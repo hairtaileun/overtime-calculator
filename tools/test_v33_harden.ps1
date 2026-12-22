@@ -81,6 +81,11 @@ try{
  CaseRun 'cell deletion and reinput' {
   $s=Month 1;Setup $s 2;Setup $s 3;SetV $s 'C3' (6/24);$s.Range('C2').Delete(-4162);Calc;SetV $s 'C2' (7/24);SetV $s 'D2' (20/24);Calc;Near $s.Range('F2').Value2 (3/24) 'normal entry after deletion';Check ([string]$s.Range('F2').Formula2 -notmatch '#REF!') 'no damaged reference'
  }
+ CaseRun 'literal error text is not a broken reference' {
+  $s=Month 1;$z=$wb.Worksheets.Item('급량');Setup $s 2;SetV $s 'I2' '확인 메모 #REF!';SetV $z 'Q2' '참고 #REF!';$s.Range('S100').Formula2='="문자열 #REF!"'
+  $wb.Save();Check $wb.Saved 'literal error text can save';Check ($s.Range('I2').Value2 -eq '확인 메모 #REF!') 'note preserved'
+  $s.Range('S101').Formula2='=SUM(#REF!)';$wb.Save();Check (-not $wb.Saved) 'real broken formula blocks save'
+ }
  CaseRun 'regen 12 rollback checkpoints and saved configuration' {
   $cfg=$wb.Worksheets.Item('설정');$z=$wb.Worksheets.Item('급량');SetV $cfg 'B10' '예';SetV $cfg 'B11' '예';$a=[string]$z.Range('A2').Value2
   foreach($m in 1..12){$s=Month $m;Setup $s 2;SetV $s 'I2' "month-$m";SetV $s 'J2' $a;SetV $s 'K2' (100*$m)};Calc
