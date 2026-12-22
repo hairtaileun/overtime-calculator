@@ -1,5 +1,11 @@
 Option Explicit
 
+Public V33SaveGuardMessage As String
+
+Public Function V33GetSaveGuardMessage() As String
+    V33GetSaveGuardMessage = V33SaveGuardMessage
+End Function
+
 Public Function V33FixedLast(ByVal m As Long) As Long
     Select Case m
         Case 2: V33FixedLast = 30
