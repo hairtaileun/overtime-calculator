@@ -18,7 +18,7 @@ try{
  $spec=@{};$rng=[Random]::new(20271222)
  $holidayDates=@('0101','0208','0209','0301','0503','0505','0513','0719','0816','0914','0915','0916','1004','1011','1227')
  for($m=1;$m -le 12;$m++){
-  $sh=$wb.Worksheets.Item($m.ToString()+'월');$days=[DateTime]::DaysInMonth(2027,$m);$arr=New-Object 'object[,]' $days,3
+  $sh=$wb.Worksheets.Item($m.ToString()+'월');$days=[DateTime]::DaysInMonth(2027,$m)
   for($d=1;$d -le $days;$d++){
    $date=[DateTime]::new(2027,$m,$d)
    $holiday=($date.DayOfWeek -in 'Saturday','Sunday' -or $date.ToString('MMdd') -in $holidayDates)
@@ -28,12 +28,13 @@ try{
    $e=if($holiday){@(0,0,30,60,90)[$rng.Next(5)]}else{@(0,30,60,60,90,120)[$rng.Next(6)]}
    $mode=($d+$m)%11
    if($mode -eq 0){$a=$null;$b=$null}elseif($mode -eq 1){$b=$null}elseif($mode -eq 2){$a=$null}
-   $arr[($d-1),0]=if($null -eq $a){$null}else{[double]$a/1440}
-   $arr[($d-1),1]=if($null -eq $b){$null}else{[double]$b/1440}
-   $arr[($d-1),2]=[double]$e/1440
+   $rr=$d+1
+   if($null -eq $a){$sh.Range('C'+$rr).ClearContents()}else{SetV $sh ('C'+$rr) ([double]$a/1440)}
+   if($null -eq $b){$sh.Range('D'+$rr).ClearContents()}else{SetV $sh ('D'+$rr) ([double]$b/1440)}
+   SetV $sh ('E'+$rr) ([double]$e/1440)
+   foreach($pair in @(@('C',$a),@('D',$b),@('E',$e))){$got=$sh.Range($pair[0]+$rr).Value2;if($null -eq $pair[1]){Check ($null -eq $got) 'fixture blank'}else{Near $got ($pair[1]/1440) 'fixture scalar minutes'}}
    $spec["$m-$d"]=@{holiday=$holiday;a=$a;b=$b;e=$e}
   }
-  SetMatrix ($sh.Range('C2:E'+($days+1))) $arr
  }
  foreach($cap in 4,8){foreach($duty in '아니오','예'){foreach($hourOn in '아니오','예'){foreach($mealOn in '아니오','예'){
   $scenarios++;$mealCap=if($cap -eq 4){25}else{20}
