@@ -6,8 +6,8 @@ from pathlib import Path
 
 P=Path("2027초과v3.3.xlsm")
 NS={"x":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-VBA_SHA="6357e7704ec79d27dac0589f302ca406c6756a5ea166d800b2bd6a00723fdd39"
-EXPECTED_SHA="45588c9dbb589cd8d27906022c0440e796f9fd6a7c8594e4a6c7e5d553c92b33"
+VBA_SHA="906d50c8cb5482c71b2d6e37cae2c007aa4831af319bd70ec69a753625309182"
+EXPECTED_SHA="4788b5cff2425415637c845cae0b69066b24e0fe628d871777f01ab759e07d22"
 def need(x,msg):
     if not x: raise AssertionError(msg)
     print("V33_AUDIT_PASS",msg)
@@ -81,6 +81,12 @@ def main():
         w=ET.fromstring(z.read("xl/workbook.xml"))
         need([x.attrib["name"] for x in w.findall("x:sheets/x:sheet",NS)]==["설정","급량"]+[f"{m}월" for m in range(1,13)],"14-sheets")
         need(any(n.get("name")=="V33Vendors" for n in w.findall("x:definedNames/x:definedName",NS)),"vendor-name")
+        names={n.get("name"):n.text for n in w.findall("x:definedNames/x:definedName",NS)}
+        for m in range(1,13):
+            last=30 if m==2 else 31 if m in (4,6,9,11) else 32
+            for c in "ABCDEJK":
+                need(names.get(f"V33M{m}{c}")==f"INDEX('{m}월'!${c}:${c},2):INDEX('{m}월'!${c}:${c},{last})",f"fixed-physical-range-{m}-{c}")
+        need(not any(n.startswith("xl/externalLinks/") for n in z.namelist()),"no-external-links")
         styles=ET.fromstring(z.read("xl/styles.xml")); xfs=list(styles.find("x:cellXfs",NS)); borders=list(styles.find("x:borders",NS))
         def xf(c,default=0):return xfs[int(c.get("s",default))] if c is not None else xfs[default]
         def border(style):return borders[int(style.get("borderId","0"))]
@@ -98,6 +104,10 @@ def main():
             need(all(v.get("showGridLines","1")=="1" for v in doc.findall("x:sheetViews/x:sheetView",NS)),f"gridlines-{i}")
             need(all(v.get("showInputMessage","0")!="1" for v in doc.findall("x:dataValidations/x:dataValidation",NS)),f"no-input-memos-{i}")
             need(not any(c.get("t")=="e" for c in d.values()),f"no-cached-errors-{i}")
+            need(doc.find("x:sheetViews/x:sheetView/x:pane",NS) is None,f"no-freeze-{i}")
+            need(not any("#REF!" in formula(c) for c in d.values()),f"no-broken-reference-{i}")
+            expected_selection="B1" if i==1 else "A2" if i==2 else "C2"
+            need(doc.find("x:sheetViews/x:sheetView/x:selection",NS).get("activeCell")==expected_selection,f"entry-selection-{i}")
             b=border(xf(d.get("A1")))
             need(b.get("diagonalUp","0")!="1" and b.get("diagonalDown","0")!="1",f"no-diagonal-A1-{i}")
             def v(a):return content(d.get(a),shared)
@@ -114,9 +124,16 @@ def main():
             elif i==2:
                 need(any(n.startswith("xl/tables/table") for n in z.namelist()),"expandable-vendor-table")
                 need("SUMPRODUCT" in f("O2") and "IFERROR" in f("O2") and "V33Vendors" in f("O2"),"exact-literal-vendor")
+                vendors=[v(f"A{r}") for r in range(2,31) if v(f"A{r}")]
+                opts=[v(f"AA{r}") for r in range(2,2+len(vendors))]
+                need(vendors==opts and names.get("V33VendorOptions")==f"급량!$AA$2:$AA${len(vendors)+1}","compact-vendor-options")
+                need(all(f"V33M{m}K" in f("O2") and f"V33M{m}J" in f("O2") for m in range(1,13)),"all-ledger-month-anchors")
                 need(all(not v(f"{c}{r}") for c in "BCDEFGHIJKLMNQ" for r in range(2,31)),"clean-ledger")
             else:
                 m=i-2; last=30 if m==2 else 31 if m in (4,6,9,11) else 32
+                need(doc.find("x:autoFilter",NS) is None,f"no-month-filter-{m}")
+                need(all(f"V33M{m}{c}" in f(f"F{last+4}") for c in "ABCDE"),f"fixed-duty-range-{m}")
+                need(any(v.find("x:formula1",NS) is not None and v.find("x:formula1",NS).text=="V33VendorOptions" for v in doc.findall("x:dataValidations/x:dataValidation",NS)),f"compact-vendor-validation-{m}")
                 need(not any(v(a) or f(a) for a in d if re.fullmatch(r"[NO]\d+",a)),f"diagnostic-columns-removed-{m}")
                 need(all(v(f"E{last+1+i}")==label and not v(f"D{last+1+i}") for i,label in enumerate(("인정초근","상한미달","상한초과","휴근"))),f"summary-labels-{m}")
                 need(all(centered(xf(d.get(f"E{last+1+i}"))) for i in range(4)),f"summary-center-{m}")
@@ -133,6 +150,7 @@ def main():
                     need(all(not v(f"{c}{r}") for c in "CDIJK"),f"clean-{m}-{r}")
                     need(f(f"E{r}")==f'IF($B{r}="평일",TIME(1,0,0),0)',f"exclusion-{m}-{r}")
                     need(all(f(f"{c}{r}") for c in "FGH"),f"formula-{m}-{r}")
+                    need(all("INDEX($A:$A,ROW())" in f(f"{c}{r}") and "INDEX($C:$C,ROW())" in f(f"{c}{r}") for c in "FGH"),f"fixed-daily-references-{m}-{r}")
                     if m==2 and r==30:need(v(f"B{r}")=="" and v(f"A{r}")=="","nonleap-empty");continue
                     dt=date(2027,m,r-1)
                     need(not f(f"A{r}") and int(float(v(f"A{r}")))==(dt-date(1899,12,30)).days,f"numeric-date-{m}-{r}")
@@ -143,4 +161,5 @@ def main():
         need(days==365 and count==119,"calendar-365-days-119-holidays")
     print("V33_AUDIT_RESULT",hashlib.sha256(P.read_bytes()).hexdigest(),P.stat().st_size)
 if __name__=="__main__":main()
+
 
