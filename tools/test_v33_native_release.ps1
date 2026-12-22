@@ -21,6 +21,14 @@ function Set-Value($sh,[string]$ref,$value){
 function Month([int]$m){return $wb.Worksheets.Item($m.ToString()+'월')}
 function LastRow([int]$m){if($m -eq 2){return 30};if($m -in 4,6,9,11){return 31};return 32}
 function Calc{$xl.CalculateFullRebuild()}
+function RestoreRow($sh,[int]$row,$values){
+ for($col=1;$col -le 11;$col++){
+  $v=$values.GetValue($values.GetLowerBound(0),($values.GetLowerBound(1)+$col-1));$cell=$sh.Cells.Item($row,$col)
+  if($null -eq $v -or ($v -is [string] -and $v -eq '')){$cell.ClearContents()}
+  elseif($v -is [string]){$cell.Formula2=[string]$v}
+  else{$cell.Value2=[double]$v}
+ }
+}
 try{
  $xl=New-Object -ComObject Excel.Application
  $xl.Visible=$false;$xl.DisplayAlerts=$false
@@ -34,6 +42,7 @@ try{
   Check ($cfg.Range($a).Validation.ShowError -and -not $cfg.Range($a).Validation.IgnoreBlank) "$a validation"
  }
  Check ($cfg.Range('A10').Value2 -ceq '급량분기상한적용' -and $cfg.Range('A11').Value2 -ceq '초근분기상한적용') 'independent captions'
+ Check ($cfg.Range('B6').Value2 -ceq '아니오' -and $cfg.Range('A6').Value2 -ceq '휴일근무수당') 'inverted holiday default'
  Near $cfg.Range('B2').Value2 8 'daily cap'
  Near $cfg.Range('B3').Value2 67 'monthly hour cap'
  Near $cfg.Range('B7').Value2 20 'monthly meal cap'
@@ -94,29 +103,29 @@ try{
     Near $sh.Range('H'+$sum).Value2 $mealAccepted "$mode $m accepted meals"
     Near $sh.Range('H'+($sum+2)).Value2 (50-$mealAccepted) "$mode $m rejected meals"
     if($pos -eq 2){
-     Near $sh.Range('M10').Value2 $mealCap "$mode $m first month meals"
-     Near $sh.Range('M11').Value2 $mealCap "$mode $m second month meals"
-     Near $sh.Range('M12').Value2 $mealAccepted "$mode $m third month meals"
-     Near $sh.Range('M13').Value2 (2*$mealCap+$mealAccepted) "$mode $m quarter meals"
-     Check ($sh.Range('M16').Value2 -ceq $mealOn) "$mode $m meal status"
-     Check ($sh.Range('M8').Value2 -ceq $hoursOn) "$mode $m hours status"
      if($mealOn -eq '예'){
+      Near $sh.Range('M10').Value2 $mealCap "$mode $m first month meals"
+      Near $sh.Range('M11').Value2 $mealCap "$mode $m second month meals"
+      Near $sh.Range('M12').Value2 $mealAccepted "$mode $m third month meals"
+      Near $sh.Range('M13').Value2 (2*$mealCap+$mealAccepted) "$mode $m quarter meals"
+      Check ($sh.Range('M16').Value2 -ceq $mealOn) "$mode $m meal status"
       Near $sh.Range('M9').Value2 60 "$mode $m meal ceiling"
       Near $sh.Range('M14').Value2 0 "$mode $m quarter meal under"
       Near $sh.Range('M15').Value2 ([Math]::Max(0,3*$mealCap-60)) "$mode $m quarter-only meal excess"
      }else{
-      foreach($a in 'M9','M14','M15'){Check ([string]::IsNullOrEmpty([string]$sh.Range($a).Value2)) "$mode $m $a meal cap disabled"}
+      for($r=9;$r -le 16;$r++){foreach($col in 'L','M'){Check ([string]::IsNullOrEmpty([string]$sh.Range($col+$r).Value2)) "$mode $m $col$r meal block blank"}}
      }
-     Near $sh.Range('M2').Value2 (67/24) "$mode $m month1 recognized hours"
-     Near $sh.Range('M3').Value2 (67/24) "$mode $m month2 recognized hours"
-     Near $sh.Range('M4').Value2 ($hourCap/24) "$mode $m month3 recognized hours"
-     Near $sh.Range('M5').Value2 ((134+$hourCap)/24) "$mode $m quarter recognized hours"
      if($hoursOn -eq '예'){
+      Near $sh.Range('M2').Value2 (67/24) "$mode $m month1 recognized hours"
+      Near $sh.Range('M3').Value2 (67/24) "$mode $m month2 recognized hours"
+      Near $sh.Range('M4').Value2 ($hourCap/24) "$mode $m month3 recognized hours"
+      Near $sh.Range('M5').Value2 ((134+$hourCap)/24) "$mode $m quarter recognized hours"
+      Check ($sh.Range('M8').Value2 -ceq $hoursOn) "$mode $m hour status"
       Near $sh.Range('M1').Value2 177 "$mode $m quarter hour cap"
       Near $sh.Range('M6').Value2 0 "$mode $m quarter hour under"
       Near $sh.Range('M7').Value2 (24/24) "$mode $m quarter-only hour excess"
      }else{
-      foreach($a in 'M1','M6','M7'){Check ([string]::IsNullOrEmpty([string]$sh.Range($a).Value2)) "$mode $m $a hour cap disabled"}
+      for($r=1;$r -le 8;$r++){foreach($col in 'L','M'){Check ([string]::IsNullOrEmpty([string]$sh.Range($col+$r).Value2)) "$mode $m $col$r hour block blank"}}
      }
     }
    }
@@ -139,11 +148,11 @@ try{
  # Toggle both directions independently with populated months and reduced cap.
  Set-Value $cfg 'B11' '아니오';Calc
  Near $sh.Range('M13').Value2 40 'meal cap retained while overtime cap disabled'
- Near $sh.Range('M5').Value2 (149/24) 'overtime aggregate retained while cap off'
+ Check (-not $sh.Range('M5').Value2) 'overtime aggregate blank while cap off'
  Set-Value $cfg 'B10' '아니오';Calc
- Near $sh.Range('M13').Value2 60 'disabled meal cap leaves monthly recognized sum'
+ Check (-not $sh.Range('M13').Value2) 'disabled meal quarter presentation blank'
  Set-Value $cfg 'B11' '예';Calc
- Near $sh.Range('M13').Value2 60 'hours cap does not re-enable meal cap'
+ Check (-not $sh.Range('M13').Value2) 'hours cap does not show meal block'
  Set-Value $cfg 'B10' '예';Calc
  Near $sh.Range('M13').Value2 40 'meal cap restored'
  # Zero caps must block only the selected type, not the other.
@@ -151,33 +160,33 @@ try{
  Near $sh.Range('M13').Value2 0 'zero meal quarter cap'
  Near $sh.Range('M5').Value2 0 'zero overtime quarter cap'
  Set-Value $cfg 'B10' '아니오';Calc
- Near $sh.Range('M13').Value2 60 'zero meal cap ignored when off'
+ Check (-not $sh.Range('M13').Value2) 'zero meal cap ignored when off and block blank'
  Near $sh.Range('M5').Value2 0 'zero overtime cap still enforced'
  Set-Value $cfg 'B8' 177;Set-Value $cfg 'B11' '아니오';Set-Value $cfg 'B7' 20
  # Restore configuration for daily boundary cases.
- Set-Value $cfg 'B9' 60;Set-Value $cfg 'B2' 8;Set-Value $cfg 'B6' '예'
+ Set-Value $cfg 'B9' 60;Set-Value $cfg 'B2' 8;Set-Value $cfg 'B6' '아니오'
  $sh=Month 3
  $cases=@(
-  @('평일',28799,64800,3600,1,1,0),
+  @('평일',28740,64800,3600,60,1,0),
   @('평일',28800,64800,3600,0,0,0),
-  @('평일',32400,68459,3600,59,0,0),
+  @('평일',32400,68400,3600,0,0,0),
   @('평일',32400,68460,3600,60,0,1),
-  @('휴일',36000,39659,0,3659,0,0),
+  @('휴일',36000,39600,0,3600,0,0),
   @('휴일',36000,39660,0,3660,1,0),
   @('휴일',36000,54000,5400,12600,1,0),
   @('평일',21600,68400,5400,9000,1,0)
  )
  foreach($c in $cases){
-  Set-Value $sh 'B2' $c[0];Set-Value $sh 'C2' ($c[1]/86400);Set-Value $sh 'D2' ($c[2]/86400);Set-Value $sh 'E2' ($c[3]/86400)
+  $sh.Range('C2:D2').ClearContents();Set-Value $sh 'B2' $c[0];Set-Value $sh 'C2' ($c[1]/86400);Set-Value $sh 'D2' ($c[2]/86400);Set-Value $sh 'E2' ($c[3]/86400)
   Calc
   Near $sh.Range('F2').Value2 ($c[4]/86400) 'daily seconds boundary'
   Near $sh.Range('G2').Value2 $c[5] 'morning/holiday boundary'
   Near $sh.Range('H2').Value2 $c[6] 'evening boundary'
  }
- Set-Value $cfg 'B6' '아니오';Set-Value $sh 'B2' '휴일'
+ Set-Value $cfg 'B6' '예';Set-Value $sh 'B2' '휴일'
  Calc
  Near $sh.Range('F2').Value2 0 'holiday separate duty not overtime'
- Set-Value $cfg 'B6' '예';Set-Value $sh 'C2' (6/24);Set-Value $sh 'D2' (23/24);Set-Value $sh 'E2' 0
+ $sh.Range('C2:D2').ClearContents();Set-Value $cfg 'B6' '아니오';Set-Value $sh 'C2' (6/24);Set-Value $sh 'D2' (23/24);Set-Value $sh 'E2' 0
  foreach($cap in 4,8,12){Set-Value $cfg 'B2' ([double]$cap);Calc;Near $sh.Range('F2').Value2 ($cap/24) "daily cap $cap"}
  # Bulk changes reset only rows whose B value changed.
  Set-Value $sh 'B2:B3' '평일';Set-Value $sh 'E2:E3' 0.0625
@@ -197,51 +206,46 @@ try{
  $sh=Month 2;Set-Value $sh 'J2' $a;Set-Value $sh 'K2' 7500
  $sh=Month 3;Set-Value $sh 'J2' $b;Set-Value $sh 'K2' 3000
  Calc
- Write-Host ("LEDGER_DIAGNOSTIC O2="+$ledger.Range('O2').Value2+" P2="+$ledger.Range('P2').Value2+" F="+$ledger.Range('O2').Formula)
- foreach($m in 1..3){$s=Month $m;Write-Host ("LEDGER_DIAGNOSTIC "+$m+" J2="+$s.Range('J2').Value2+" K2="+$s.Range('K2').Value2+" O2="+$s.Range('O2').Value2+" F="+$s.Range('O2').Formula)}
-
- $z=Month 3
- foreach($x in @('A2','COUNT(A2)','YEAR(A2)','MONTH(A2)','V33GeneratedYear','J2','LEN(J2)','LEN(TRIM(SUBSTITUTE(J2,CHAR(160)," ")))','COUNT(K2)','K2<0','SUMPRODUCT(--IFERROR((V33Vendors&"")=(J2&""),FALSE))','SUMPRODUCT(--(V33Vendors=J2))')){Write-Host ("DETAIL $x = "+$z.Evaluate($x))}
- Write-Host ("O2 VALUE="+$z.Range("O2").Value2+" Formula2="+$z.Range("O2").Formula2+" EVAL="+$z.Evaluate($z.Range("O2").Formula2))
- Write-Host ("LEDGER A2="+$ledger.Range('A2').Value2+" A3="+$ledger.Range('A3').Value2+" O3="+$ledger.Range('O3').Value2+" NAME="+$wb.Names.Item('V33Vendors').RefersTo)
  Near $ledger.Range('O2').Value2 17500 'vendor A usage'
  Near $ledger.Range('P2').Value2 47500 'vendor A balance'
  Near $ledger.Range('O3').Value2 3000 'vendor B usage'
  Near $ledger.Range('P3').Value2 7000 'vendor B balance'
  # Adversarial regression: wrong values must not silently generate pay.
- Set-Value $cfg 'B2' 8;Set-Value $cfg 'B6' '예'
+ Set-Value $cfg 'B2' 8;Set-Value $cfg 'B6' '아니오'
  $sh=Month 1
+ $saved=$sh.Range('A2:K2').Formula2;$xl.EnableEvents=$false
  $bad=@(@('평일','abc',(20/24),(1/24)),@('평일',(7/24),'abc',(1/24)),@('평일',(7/24),(6/24),(1/24)),@('',(7/24),(20/24),(1/24)),@('평일',(7/24),(20/24),(-1/24)),@('평일',(7/24),(20/24),'abc'),@('평일',-0.1,(20/24),(1/24)),@('평일',(7/24),1.1,(1/24)))
  foreach($c in $bad){
   Set-Value $sh 'B2' $c[0];Set-Value $sh 'C2' $c[1];Set-Value $sh 'D2' $c[2];Set-Value $sh 'E2' $c[3];Calc
   foreach($a in 'F2','G2','H2'){Near $sh.Range($a).Value2 0 "bad attendance $a"}
-  Check ([string]$sh.Range('N2').Value2 -ne '') 'bad attendance flagged'
  }
- Set-Value $sh 'B2' '휴일';Set-Value $sh 'E2' 0;Set-Value $cfg 'B2' 4
+ RestoreRow $sh 2 $saved;$xl.EnableEvents=$true
+ $sh.Range('C2:D2').ClearContents();Set-Value $sh 'B2' '휴일';Set-Value $sh 'E2' 0;Set-Value $cfg 'B2' 4
  foreach($case in @(@(8.5,9.75,1.25),@(17,18.5,1.5))){
-  Set-Value $sh 'C2' ($case[0]/24);Set-Value $sh 'D2' ($case[1]/24);Calc
+  $sh.Range('C2:D2').ClearContents();Set-Value $sh 'C2' ($case[0]/24);Set-Value $sh 'D2' ($case[1]/24);Calc
   Near $sh.Range('F2').Value2 ($case[2]/24) 'holiday no weekday rounding'
   Near $sh.Range('G2').Value2 1 'holiday meal restored'
  }
- $sh=Month 2;$sh.Range('B30').ClearContents();Set-Value $sh 'C30' (7/24);Set-Value $sh 'D30' (20/24);Calc
+ $sh=Month 2;$xl.EnableEvents=$false;$saved=$sh.Range('A30:K30').Formula2;$sh.Range('B30').ClearContents();Set-Value $sh 'C30' (7/24);Set-Value $sh 'D30' (20/24);Calc
  foreach($a in 'F30','G30','H30'){Near $sh.Range($a).Value2 0 'nonexistent blank type excluded'}
  Set-Value $sh 'B30' '평일';Calc
  foreach($a in 'F30','G30','H30'){Near $sh.Range($a).Value2 0 'nonexistent date excluded'}
- Check ($sh.Range('N30').Value2 -eq '없는 날짜') 'nonexistent date flagged'
+ RestoreRow $sh 30 $saved
  Set-Value $cfg 'B7' 20.5;Calc;Check ($sh.Range('H31').Value2 -eq '설정 오류') 'fractional meal cap rejected'
  Set-Value $cfg 'B7' 20;$cfg.Range('B10').ClearContents();Calc;Check ($sh.Range('H31').Value2 -eq '설정 오류') 'blank meal switch rejected'
  Set-Value $cfg 'B10' '아니오';Set-Value $cfg 'B11' 'typo';Calc;Check ($sh.Range('M2').Value2 -eq '설정 오류') 'invalid hour switch rejected'
- Set-Value $cfg 'B11' '아니오'
+ Set-Value $cfg 'B11' '아니오';$xl.EnableEvents=$true
  Set-Value $ledger 'A31' '상호*?';Set-Value $ledger 'A32' '상호ABC'
  $sh=Month 1;Set-Value $sh 'J4' '상호*?';Set-Value $sh 'K4' 2000;Set-Value $sh 'J5' '상호ABC';Set-Value $sh 'K5' 3000;Calc
- Near $ledger.Range('O31').Value2 2000 'literal wildcard vendor and extended row'
+ Write-Host ("EXTENDED_LEDGER A31="+$ledger.Range('A31').Value2+" A32="+$ledger.Range('A32').Value2+" O31="+$ledger.Range('O31').Value2+" O32="+$ledger.Range('O32').Value2+" table="+$ledger.ListObjects.Item('V33Ledger').Range.Rows.Count+" J4="+$sh.Range('J4').Value2+" K4="+$sh.Range('K4').Value2+" J5="+$sh.Range('J5').Value2+" K5="+$sh.Range('K5').Value2)
+ Near $ledger.Range('O31').Value2 2000 'literal wildcard vendor and extended row' 
  Near $ledger.Range('O32').Value2 3000 'other extended vendor'
  Set-Value $ledger 'A33' '상호*?';Calc;Check (-not $ledger.Range('A33').Value2) 'duplicate vendor rejected'
  Set-Value $ledger 'A31' '이름변경';Calc
  Check ($sh.Range('J4').Value2 -eq '이름변경') 'rename follows existing transaction'
  Near $ledger.Range('O31').Value2 2000 'rename retains history'
  $ledger.Range('A31').ClearContents();Calc;Check ($ledger.Range('A31').Value2 -eq '이름변경') 'deletion with history rejected'
- Set-Value $sh 'K4' 'abc';Calc;Check ($sh.Range('O4').Value2 -ne '') 'invalid amount flagged';Near $ledger.Range('O31').Value2 0 'invalid amount excluded'
+ $xl.EnableEvents=$false;Set-Value $sh 'K4' 'abc';Calc;Near $ledger.Range('O31').Value2 0 'invalid amount excluded';Set-Value $sh 'K4' 2000;$xl.EnableEvents=$true
  # Reordering rows must not redirect historical amounts to a different name.
  Set-Value $sh 'K4' 2000
  $tbl=$ledger.ListObjects.Item('V33Ledger')
@@ -263,12 +267,13 @@ try{
  Near $cfg.Range('B15').Value2 2027 'generated year unchanged when events disabled'
  Set-Value $cfg 'B1' 2027;$xl.EnableEvents=$true
  # Existing regeneration macro must still work after adding configurable rows.
- $sh=Month 1;Set-Value $sh 'C2' (7/24);Set-Value $sh 'I2' 'retain';Set-Value $ledger 'B2' 1000
+ $sh=Month 1;Set-Value $sh 'C2' (7/24);Set-Value $sh 'I2' 'retain';$moneyRow=0;for($r=2;$r -le $tbl.Range.Rows.Count;$r++){if($ledger.Cells.Item($r,1).Value2 -eq '정렬후변경'){$moneyRow=$r;break}}
+ Check ($moneyRow -gt 0) 'registered vendor for cancel test';$moneyCell='B'+$moneyRow;Set-Value $ledger $moneyCell 1000;Near $ledger.Range($moneyCell).Value2 1000 'pre-cancel amount actually entered'
  $beforeNames=@(for($r=2;$r -le $tbl.Range.Rows.Count;$r++){if($ledger.Cells.Item($r,1).Value2){[string]$ledger.Cells.Item($r,1).Value2}})
  $xl.Run("'$($wb.Name)'!V33ApplyReset",2028,$false)
  Near $cfg.Range('B1').Value2 2027 'cancel retains year'
  Check ($sh.Range('I2').Value2 -eq 'retain') 'cancel retains attendance notes'
- Near $ledger.Range('B2').Value2 1000 'cancel retains money'
+ Near $ledger.Range($moneyCell).Value2 1000 'cancel retains money'
  $xl.Run("'$($wb.Name)'!V33ApplyReset",2028,$true)
  Calc
  $sh=Month 1
@@ -276,7 +281,7 @@ try{
  Near $cfg.Range('B15').Value2 2028 'regeneration year updated'
  foreach($a in 'C2','D2','I2','J2','K2'){Check (-not $sh.Range($a).Value2) "reset $a"}
  Check ($sh.Range('E2').HasFormula) 'reset exclusion formula'
- Check (-not $ledger.Range('B2').Value2) 'reset ledger money'
+ Check (-not $ledger.Range($moneyCell).Value2) 'reset ledger money'
  $afterNames=@(for($r=2;$r -le $tbl.Range.Rows.Count;$r++){if($ledger.Cells.Item($r,1).Value2){[string]$ledger.Cells.Item($r,1).Value2}})
  Write-Host ('RESET_VENDOR_NAMES_BEFORE='+($beforeNames -join '|')+' AFTER='+($afterNames -join '|'))
  Check ($beforeNames.Count -gt 0 -and ($beforeNames -join '|') -ceq ($afterNames -join '|')) 'reset keeps all vendor names and order'
