@@ -48,7 +48,7 @@ try{
     $fmt=$sh.Range('M'+$r).DisplayFormat.NumberFormat
     $shouldTime=($r -in $mr,($mr+1)) -or ($h -eq '예' -and $r -ge 2 -and $r -le 7)
     if($shouldTime){Check ($fmt -eq '[h]:mm') "time format $h $meal $m $r $fmt"}
-    else{Check ($fmt -eq 'General') "count/empty format $h $meal $m $r $fmt"}
+    else{Check ($fmt -eq $cfg.Range('B1').NumberFormat) "count/empty format $h $meal $m $r $fmt"}
     if(-not $on){
      Check (-not $sh.Range('M'+$r).Value2) 'trailing calculation empty'
      Check ($sh.Range('L'+$r).DisplayFormat.Interior.Pattern -eq -4142) 'trailing default fill'
