@@ -4,10 +4,11 @@ $ErrorActionPreference='Stop';$p=(Resolve-Path -LiteralPath $Workbook).Path
 if((Get-FileHash -LiteralPath $p).Hash -ine $ExpectedSha256){throw 'candidate digest mismatch'}
 $xl=$null;$wb=$null;$checks=0
 function Check($ok,[string]$label){if(-not $ok){throw "FAIL $label"};$script:checks++}
-function CompareCell($a,$b,[string]$label){
+function CompareCell($a,$b,[string]$label,[bool]$quarter){
  foreach($prop in 'Name','Size','Color','Bold'){Check ($a.Font.$prop -eq $b.Font.$prop) "$label font $prop $($a.Font.$prop) / $($b.Font.$prop)"}
  foreach($prop in 'HorizontalAlignment','VerticalAlignment','NumberFormat'){Check ($a.$prop -ceq $b.$prop) "$label $prop"}
  Check ($a.Interior.Color -eq $b.Interior.Color) "$label fill"
+ if($quarter){return}
  foreach($e in 7,8,9,10){
   $aa=$a.Borders.Item($e);$bb=$b.Borders.Item($e)
   Check ($aa.LineStyle -eq $bb.LineStyle) "$label border $e"
@@ -21,8 +22,8 @@ function Verify($tag){
   $s=$wb.Worksheets.Item("$($m)월");$quarter=($m%3 -eq 0);$r=if($quarter){$mr}else{1}
   foreach($c in 'L','M'){
    Check ([math]::Abs($s.Columns.Item($c).ColumnWidth-$ref.Columns.Item($c).ColumnWidth) -lt 0.0001) "$tag $m $c width"
-   CompareCell $s.Range($c+$r) $ref.Range($c+'1') "$tag $m $c monthly limit"
-   CompareCell $s.Range($c+($r+1)) $ref.Range($c+'2') "$tag $m $c monthly accepted"
+   CompareCell $s.Range($c+$r) $ref.Range($c+'1') "$tag $m $c monthly limit" $quarter
+   CompareCell $s.Range($c+($r+1)) $ref.Range($c+'2') "$tag $m $c monthly accepted" $quarter
   }
   if(-not $quarter){continue}
   for($i=1;$i -le 18;$i++){
@@ -37,7 +38,13 @@ function Verify($tag){
      Check ($df.Interior.Color -eq $template.Interior.Color) "$tag $m $c$i fill"
      foreach($e in 7,8,9,10){
       $b=$df.Borders.Item($e);$want=($e -in 8,9 -or ($c -eq 'L' -and $e -eq 7) -or ($c -eq 'M' -and $e -eq 10))
-      if($want){Check ($b.LineStyle -eq 1 -and $b.Weight -eq 2 -and $b.Color -eq $ref.Range('L1').Borders.Item(8).Color) "$tag $m $c$i border $e"}
+      if($want){
+       $start=($i -eq 1 -or $i -eq $mr -or ($q -eq 8 -and $i -eq $h+1))
+       $end=($i -eq $last -or ($h -eq 8 -and $i -eq 8) -or ($q -eq 8 -and $i -eq $h+8))
+       $thick=($e -in 7,10 -or ($e -eq 8 -and $start) -or ($e -eq 9 -and $end))
+       $weight=if($thick){4}else{2};$color=if($thick){0}else{$ref.Range('L1').Borders.Item(8).Color}
+       Check ($b.LineStyle -eq 1 -and $b.Weight -eq $weight -and $b.Color -eq $color) "$tag $m $c$i border $e"
+      }
       else{Check ($b.LineStyle -eq -4142) "$tag $m $c$i none $e"}
      }
     }else{
