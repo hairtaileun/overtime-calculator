@@ -56,7 +56,7 @@ try{
   $sh.Range('A2:K'+$last).FormatConditions.Delete()
   $sh.Range('N1:O'+($sum+3)).Clear();$sh.Range('N:O').ColumnWidth=8.43
   # Remove white fills that conceal Excel's default gridlines, preserve header and calculated shading.
-  foreach($a in @('A2:E'+$last,'I2:K'+$last)){$sh.Range($a).Interior.Pattern=-4142}
+  foreach($a in @(('A2:E'+$last),('I2:K'+$last))){$sh.Range($a).Interior.Pattern=-4142}
   $holiday=$sh.Range('A2:B'+$last).FormatConditions.Add(2,[Type]::Missing,'=$B2="휴일"');$holiday.Interior.Color=(RGB 249 235 235);$holiday.Font.Color=(RGB 146 50 50)
   $sh.Range('D'+$sum+':D'+($sum+3)).Clear()
   $labels=@('발생초근','상한미달','상한초과','휴근')
