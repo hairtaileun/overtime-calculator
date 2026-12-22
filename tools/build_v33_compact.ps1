@@ -80,7 +80,6 @@ try{
  $guardH='OR(설정!$B$12<>"정상",설정!$B$14<>"정상")'
  $guardM='OR(설정!$B$12<>"정상",설정!$B$13<>"정상")'
  $switchH='설정!$B$11="예"';$switchM='설정!$B$10="예"'
- $lines=[Collections.Generic.List[string]]::new();$lines.Add('Public Sub V33RestoreMonth(ByVal sh As Worksheet, ByVal m As Long, ByVal lastRow As Long)');$lines.Add('    Select Case m');for($mm=1;$mm -le 12;$mm++){$lines.Add('        Case '+$mm+': V33RestoreCompact'+$mm+' sh, lastRow')};$lines.Add('    End Select');$lines.Add('End Sub')
  foreach($sh in $wb.Worksheets){
   $sh.Activate();$xl.ActiveWindow.DisplayGridlines=$true;$sh.Range('A1').Borders.Item(5).LineStyle=-4142;$sh.Range('A1').Borders.Item(6).LineStyle=-4142
  }
@@ -143,31 +142,20 @@ try{
     $cell.Formula2=$f.Replace('$M$17','INDEX($M$1:$M$18,1+8*(설정!$B$10="예")+8*(설정!$B$11="예"))')
    }
   }
-  # Preserve all existing reset-repair formulas, with updated compact display and dynamic monthly reference.
-  $lines.Add('Private Sub V33RestoreCompact'+$m+'(ByVal sh As Worksheet, ByVal lastRow As Long)')
-  foreach($col in 'E','F','G','H'){$f=[string]$sh.Range($col+'2').Formula2R1C1;$lines.Add('        sh.Range("'+$col+'2:'+$col+'" & lastRow).Formula2R1C1 = '+(VbaString $f))}
-  foreach($col in 'F','H'){for($r=$sum;$r -le $sum+3;$r++){$x=$sh.Range($col+$r);if($x.HasFormula){$lines.Add('        sh.Range("'+$col+$r+'").Formula2 = '+(VbaString ([string]$x.Formula2)))}}}
-  for($r=1;$r -le $(if($m%3 -eq 0){18}else{2});$r++){foreach($col in 'L','M'){$x=$sh.Range($col+$r);if($x.HasFormula){$lines.Add('        sh.Range("'+$col+$r+'").Formula2 = '+(VbaString ([string]$x.Formula2)))}}}
-  $lines.Add('End Sub')
   Write-Host ('MONTH_COMPLETE='+$m)
   if($m -eq 3){$wb.SaveCopyAs((Join-Path (Split-Path $dst) 'checkpoint-quarter.xlsm'));Write-Host 'CHECKPOINT_QUARTER_SAVED'}
  }
  $wb.SaveCopyAs((Join-Path (Split-Path $dst) 'checkpoint-all-layout.xlsm'));Write-Host 'CHECKPOINT_LAYOUT_SAVED'
+ # Keep the already-verified canonical restore procedure intact. Append a compact-layout
+ # step in a separate standard VBA module rather than embedding thousands of literal formulas.
  $mod=$wb.VBProject.VBComponents.Item('Module1').CodeModule
- $st=$mod.ProcStartLine('V33RestoreMonth',0);$ct=$mod.ProcCountLines('V33RestoreMonth',0);$mod.DeleteLines($st,$ct)
- $canon=[Collections.Generic.List[string]]::new()
- foreach($line in $lines){
-  if($line.Length -le 950){$canon.Add($line);continue}
-  $q=$line.IndexOf(' = "');if($q -lt 0){throw 'cannot split line'}
-  $prefix=$line.Substring(0,$q+3);$literal=$line.Substring($q+4,$line.Length-$q-5).Replace('""','"')
-  $parts=[Collections.Generic.List[string]]::new()
-  for($i=0;$i -lt $literal.Length;$i+=300){$parts.Add((VbaString $literal.Substring($i,[Math]::Min(300,$literal.Length-$i))))}
-  if($parts.Count -gt 24){throw 'VBA continuation limit'}
-  $canon.Add($prefix+($parts -join " & _`r`n            "))
- }
- $batch=[Collections.Generic.List[string]]::new();foreach($line in $canon){$batch.Add($line);if($line -eq 'End Sub'){$mod.InsertLines($mod.CountOfLines+1,($batch -join "`r`n"));$batch.Clear()}}
- Write-Host ('VBA_LINES='+$mod.CountOfLines)
- $wb.SaveCopyAs((Join-Path (Split-Path $dst) 'checkpoint-vba.xlsm'));Write-Host 'CHECKPOINT_VBA_SAVED'
+ $st=$mod.ProcStartLine('V33RestoreMonth',0);$ct=$mod.ProcCountLines('V33RestoreMonth',0);$end=0
+ for($r=$st+$ct-1;$r -ge $st;$r--){if(([string]$mod.Lines($r,1)).Trim() -eq 'End Sub'){$end=$r;break}}
+ if($end -eq 0){throw 'V33RestoreMonth end not found'}
+ $mod.InsertLines($end,'    If m Mod 3 = 0 Then V33CompactRestore sh, m, lastRow')
+ $component=$wb.VBProject.VBComponents.Add(1);$component.Name='V33CompactLayout'
+ $component.CodeModule.AddFromString((Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'v33_compact_reset.bas')))
+ Write-Host ('VBA_COMPACT_LINES='+$component.CodeModule.CountOfLines)
  # Integer B8 validation in the event guard as well as native validation and formula check.
  $mod=$wb.VBProject.VBComponents.Item($wb.CodeName).CodeModule
  $st=$mod.ProcStartLine('V33CheckSettings',0);$ct=$mod.ProcCountLines('V33CheckSettings',0);$changed=$false
