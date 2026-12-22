@@ -237,7 +237,9 @@ try{
  Set-Value $cfg 'B11' '아니오';$xl.EnableEvents=$true
  Set-Value $ledger 'A31' '상호*?';Set-Value $ledger 'A32' '상호ABC'
  $sh=Month 1;Set-Value $sh 'J4' '상호*?';Set-Value $sh 'K4' 2000;Set-Value $sh 'J5' '상호ABC';Set-Value $sh 'K5' 3000;Calc
- Near $ledger.Range('O31').Value2 2000 'literal wildcard vendor and extended row'
+ Write-Host ("EXTENDED_LEDGER A31="+$ledger.Range('A31').Value2+" A32="+$ledger.Range('A32').Value2+" O31="+$ledger.Range('O31').Value2+" O32="+$ledger.Range('O32').Value2+" table="+$ledger.ListObjects.Item('V33Ledger').Range.Rows.Count+" J4="+$sh.Range('J4').Value2+" K4="+$sh.Range('K4').Value2+" J5="+$sh.Range('J5').Value2+" K5="+$sh.Range('K5').Value2)
+ Write-Host ("EXTENDED_FORMULA "+$ledger.Range('O31').Formula2)
+ Near $ledger.Range('O31').Value2 2000 'literal wildcard vendor and extended row' 
  Near $ledger.Range('O32').Value2 3000 'other extended vendor'
  Set-Value $ledger 'A33' '상호*?';Calc;Check (-not $ledger.Range('A33').Value2) 'duplicate vendor rejected'
  Set-Value $ledger 'A31' '이름변경';Calc
