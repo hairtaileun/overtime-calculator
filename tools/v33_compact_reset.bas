@@ -148,4 +148,32 @@ Private Sub V33StyleCompactSheet(ByVal sh As Worksheet)
     sh.Range("M" & monthRow & ":M" & (monthRow + 1)).NumberFormat = "[h]:mm"
     sh.Range("L" & (monthRow + 1) & ":M" & (monthRow + 1)).Interior.Color = RGB(216, 233, 245)
     sh.Range("L" & (monthRow + 1) & ":M" & (monthRow + 1)).Font.Bold = True
+    If hourOn Then V33CompactOutline sh.Range("L1:M8")
+    If mealOn Then V33CompactOutline sh.Range("L" & (h + 1) & ":M" & (h + 8))
+    V33CompactOutline sh.Range("L" & monthRow & ":M" & (monthRow + 1))
+End Sub
+
+Private Sub V33CompactOutline(ByVal block As Range)
+    Dim edge As Variant
+    For Each edge In Array(xlEdgeLeft, xlEdgeTop, xlEdgeBottom, xlEdgeRight)
+        With block.Borders(edge)
+            .LineStyle = xlContinuous
+            .Weight = xlThick
+            .Color = RGB(0, 0, 0)
+        End With
+    Next edge
+End Sub
+
+Public Sub V33RefreshFebruaryGrid()
+    Dim sh As Worksheet, last As Long, edge As Variant
+    Set sh = ThisWorkbook.Worksheets("2월")
+    last = Day(DateSerial(V33GeneratedYearValue(), 3, 0)) + 1
+    sh.Range("A30:H30").Borders.LineStyle = xlNone
+    For Each edge In Array(xlEdgeLeft, xlEdgeTop, xlEdgeBottom, xlEdgeRight, xlInsideHorizontal, xlInsideVertical)
+        With sh.Range("A1:H" & last).Borders(edge)
+            .LineStyle = xlContinuous
+            .Weight = xlThin
+            .Color = RGB(0, 0, 0)
+        End With
+    Next edge
 End Sub
