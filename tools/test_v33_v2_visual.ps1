@@ -33,7 +33,7 @@ function VerifySummary($sh,[int]$sum){
 }
 function Outline($s,[int]$start,[int]$end){
  $range=$s.Range("L${start}:M${end}")
- foreach($edge in 7,8,9,10){$b=$range.Borders.Item($edge);Check ($b.LineStyle -eq 1 -and $b.Weight -eq 4 -and $b.Color -eq 0) "$($s.Name) section $start-$end edge $edge"}
+ foreach($edge in 7,8,9,10){$b=$range.Borders.Item($edge);Check ($b.LineStyle -eq 1 -and $b.Weight -eq -4138 -and $b.Color -eq 0) "$($s.Name) section $start-$end edge $edge"}
 }
 try{
  $xl=New-Object -ComObject Excel.Application;$xl.Visible=$false;$xl.DisplayAlerts=$false;$sec=$xl.AutomationSecurity;$xl.AutomationSecurity=1
@@ -63,11 +63,11 @@ try{
  # Four independent quarter configurations; active blocks have distinct thick outlines.
  foreach($h in '아니오','예'){foreach($q in '아니오','예'){
   $cfg.Range('B11').Value2=$h;$cfg.Range('B10').Value2=$q;$xl.CalculateFullRebuild()
-  $hn=if($h -eq '예'){8}else{0};$qn=if($q -eq '예'){8}else{0};$mr=1+$hn+$qn
+  $hn=if($h -eq '예'){7}else{0};$qn=if($q -eq '예'){7}else{0};$mr=1+$hn+$qn
   foreach($m in 3,6,9,12){
    $sh=$wb.Worksheets.Item("$($m)월")
-   if($hn){Outline $sh 1 8}
-   if($qn){Outline $sh ($hn+1) ($hn+8)}
+   if($hn){Outline $sh 1 7}
+   if($qn){Outline $sh ($hn+1) ($hn+7)}
    Outline $sh $mr ($mr+1)
    for($r=$mr+2;$r -le 18;$r++){
     foreach($c in 'L','M'){
@@ -79,7 +79,7 @@ try{
  }}
  $xl.Run("'$($wb.Name)'!V33ApplyReset",2028,$true)|Out-Null;$xl.CalculateFullRebuild()
  Check ($feb.Range('A30').Value2 -is [double]) 'leap date present';VerifyGrid $feb 30
- foreach($m in 3,6,9,12){$sh=$wb.Worksheets.Item("$($m)월");Outline $sh 1 8;Outline $sh 9 16;Outline $sh 17 18}
+ foreach($m in 3,6,9,12){$sh=$wb.Worksheets.Item("$($m)월");Outline $sh 1 7;Outline $sh 8 14;Outline $sh 15 16}
  # Rollback and return to ordinary calendar on separate test copy.
  $failed=$xl.Run("'$($wb.Name)'!V33TestRollback",2027,3);Check $failed 'rollback hook'
  Check ($feb.Range('A30').Value2 -is [double] -and $feb.Range('A30').Borders.Item(7).Weight -eq 2) 'leap border on rollback'
