@@ -60,6 +60,11 @@ try{
      if($null -ne $a -and $a -le 479){$g=1}
      if($null -ne $b -and $b -ge 1141){$h=1}
     }
+    if([Math]::Abs([double](MatrixAt $vals ($d-1) 0)-($f/1440)) -gt 0.0000001){
+     $rr=$d+1
+     Write-Host ("MATRIX_DIAGNOSTIC cap="+$cfg.Range('B2').Value2+" duty="+$cfg.Range('B6').Value2+" status="+$cfg.Range('B12').Value2+" date="+$sh.Range('A'+$rr).Value2+" B="+$sh.Range('B'+$rr).Value2+" C="+$sh.Range('C'+$rr).Value2+" D="+$sh.Range('D'+$rr).Value2+" E="+$sh.Range('E'+$rr).Value2+" a=$a b=$b e=$e holiday="+$x.holiday)
+     Write-Host ("MATRIX_FORMULA "+$sh.Range('F'+$rr).Formula2)
+    }
     Near (MatrixAt $vals ($d-1) 0) ($f/1440) "scenario $scenarios month $m day $d hours"
     Near (MatrixAt $vals ($d-1) 1) $g "scenario $scenarios month $m day $d morning"
     Near (MatrixAt $vals ($d-1) 2) $h "scenario $scenarios month $m day $d evening"
