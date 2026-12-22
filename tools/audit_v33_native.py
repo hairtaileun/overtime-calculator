@@ -6,8 +6,8 @@ from pathlib import Path
 
 P=Path("2027초과v3.3.xlsm")
 NS={"x":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-VBA_SHA="1b1a051f60780bd9f8ac9730a3799fec9d1cd745d3498951b5739b1a8eaf4c8d"
-EXPECTED_SHA="d96978699c18c9f92ac84901dedc82d25657e3d1b0dd01aec213ea2ffac82c70"
+VBA_SHA="22e2fdbbc7ce73426836a087d763db2e93f88472dd623ea63e4350a14af4ea1c"
+EXPECTED_SHA="66c820b647e54fae4001f60bd9518c4d8c55b6cbaed79e4d284c84fcab0e0d6c"
 def need(x,msg):
     if not x: raise AssertionError(msg)
     print("V33_AUDIT_PASS",msg)
@@ -118,8 +118,9 @@ def main():
             else:
                 m=i-2; last=30 if m==2 else 31 if m in (4,6,9,11) else 32
                 need(not any(v(a) or f(a) for a in d if re.fullmatch(r"[NO]\d+",a)),f"diagnostic-columns-removed-{m}")
-                need(all(v(f"E{last+1+i}")==label and not v(f"D{last+1+i}") for i,label in enumerate(("발생초근","상한미달","상한초과","휴근"))),f"summary-labels-{m}")
+                need(all(v(f"E{last+1+i}")==label and not v(f"D{last+1+i}") for i,label in enumerate(("인정초근","상한미달","상한초과","휴근"))),f"summary-labels-{m}")
                 need(all(centered(xf(d.get(f"E{last+1+i}"))) for i in range(4)),f"summary-center-{m}")
+                need(v(f"G{last+1}")=="인정급량",f"meal-summary-label-{m}")
                 cols=doc.findall("x:cols/x:col",NS)
                 for k in (10,11):
                     defaults=[int(c.get("style","0")) for c in cols if int(c.get("min"))<=k<=int(c.get("max"))]
