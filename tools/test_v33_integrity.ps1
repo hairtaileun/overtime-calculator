@@ -6,6 +6,14 @@ $xl=$null;$wb=$null;$checks=0
 function OK($condition,[string]$label){if(-not $condition){throw "FAIL $label"};$script:checks++;Write-Host "PASS $label"}
 function SetV($s,$a,$v){if($v -is [string]){$s.Range($a).Value2=[string]$v}else{$s.Range($a).Value2=[double]$v}}
 function Calc{$xl.CalculateFullRebuild()}
+function RestoreRow($sh,[int]$row,$values){
+ for($col=1;$col -le 11;$col++){
+  $v=$values.GetValue($values.GetLowerBound(0),($values.GetLowerBound(1)+$col-1));$cell=$sh.Cells.Item($row,$col)
+  if($null -eq $v -or ($v -is [string] -and $v -eq '')){$cell.ClearContents()}
+  elseif($v -is [string]){$cell.Formula2=[string]$v}
+  else{$cell.Value2=[double]$v}
+ }
+}
 function Numeric($s,$a,[double]$v,[string]$label){$x=$s.Range($a).Value2;OK (($x -is [double] -or $x -is [int]) -and [Math]::Abs($x-$v) -lt 1e-7) "$label (actual=$x)"}
 try{
  $xl=New-Object -ComObject Excel.Application;$xl.Visible=$false;$xl.DisplayAlerts=$false;$sec=$xl.AutomationSecurity;$xl.AutomationSecurity=1
@@ -56,7 +64,7 @@ try{
  SetV $s 'C2' (7/24);$s.Range('D2').Formula='=NA()';Calc;foreach($a in 'F2','G2','H2'){Numeric $s $a 0 "bypass Excel error $a"}
  SetV $s 'D2' (20/24);SetV $s 'K2' -42;Calc;Numeric $led 'O2' 0 'bypass negative amount excluded'
  SetV $s 'K2' '123';$s.Range('K2').NumberFormat='@';SetV $s 'K2' '123';Calc;Numeric $led 'O2' 0 'bypass numeric text amount excluded';$s.Range('K2').NumberFormat='General'
- $s.Range('A2:K2').Formula2=$saved;$xl.EnableEvents=$true;Calc
+ RestoreRow $s 2 $saved;$xl.EnableEvents=$true;Calc
  # Holiday compensation inverted: existing calculation and separate count.
  SetV $s 'B2' '휴일';SetV $s 'C2' (7/24);SetV $s 'D2' (10/24);SetV $cfg 'B6' '아니오';Calc
  Numeric $s 'F2' (3/24) 'holiday without allowance overtime';Numeric $s 'G2' 1 'holiday without allowance meal';Numeric $s 'F36' 0 'no separate duty'
