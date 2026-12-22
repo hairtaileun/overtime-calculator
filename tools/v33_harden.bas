@@ -59,7 +59,7 @@ Public Function V33HasBrokenRefs(ByVal sh As Worksheet) As Boolean
     If formulas Is Nothing Then Exit Function
     For Each c In formulas.Cells
         f = CStr(c.Formula2)
-        If InStr(1, f, "#REF!", vbTextCompare) > 0 Then
+        If c.HasFormula And Left$(f, 1) = "=" And InStr(1, f, "#REF!", vbTextCompare) > 0 Then
             q = ""
             For i = 1 To Len(f)
                 ch = Mid$(f, i, 1)
@@ -74,6 +74,7 @@ Public Function V33HasBrokenRefs(ByVal sh As Worksheet) As Boolean
                 ElseIf ch = """" Or ch = "'" Then
                     q = ch
                 ElseIf StrComp(Mid$(f, i, 5), "#REF!", vbTextCompare) = 0 Then
+                    V33SaveGuardMessage = V33SaveGuardMessage & " " & sh.Name & "!" & c.Address(False, False)
                     V33HasBrokenRefs = True
                     Exit Function
                 End If
