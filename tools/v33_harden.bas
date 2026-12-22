@@ -45,9 +45,35 @@ Bad:
 End Function
 
 Public Function V33HasBrokenRefs(ByVal sh As Worksheet) As Boolean
-    Dim c As Range
-    Set c = sh.UsedRange.Find(What:="#REF!", LookIn:=xlFormulas, LookAt:=xlPart, SearchOrder:=xlByRows, MatchCase:=False)
-    V33HasBrokenRefs = Not c Is Nothing
+    Dim formulas As Range, c As Range, f As String
+    Dim i As Long, q As String, ch As String
+    On Error Resume Next
+    Set formulas = sh.UsedRange.SpecialCells(xlCellTypeFormulas)
+    On Error GoTo 0
+    If formulas Is Nothing Then Exit Function
+    For Each c In formulas.Cells
+        f = CStr(c.Formula2)
+        If InStr(1, f, "#REF!", vbTextCompare) > 0 Then
+            q = ""
+            For i = 1 To Len(f)
+                ch = Mid$(f, i, 1)
+                If q <> "" Then
+                    If ch = q Then
+                        If Mid$(f, i + 1, 1) = q Then
+                            i = i + 1
+                        Else
+                            q = ""
+                        End If
+                    End If
+                ElseIf ch = """" Or ch = "'" Then
+                    q = ch
+                ElseIf StrComp(Mid$(f, i, 5), "#REF!", vbTextCompare) = 0 Then
+                    V33HasBrokenRefs = True
+                    Exit Function
+                End If
+            Next i
+        End If
+    Next c
 End Function
 
 Public Sub V33AnchorMonth(ByVal sh As Worksheet, ByVal m As Long, ByVal lastRow As Long)
