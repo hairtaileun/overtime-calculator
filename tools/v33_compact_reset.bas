@@ -108,6 +108,7 @@ End Sub
 
 Private Sub V33StyleCompactSheet(ByVal sh As Worksheet)
     Dim cfg As Worksheet, hourOn As Boolean, mealOn As Boolean, h As Long, q As Long, monthRow As Long
+    Dim active As Range, edge As Variant
     Set cfg = ThisWorkbook.Worksheets("설정")
     If Not IsError(cfg.Range("B11").Value2) Then hourOn = (cfg.Range("B11").Value2 = "예")
     If Not IsError(cfg.Range("B10").Value2) Then mealOn = (cfg.Range("B10").Value2 = "예")
@@ -117,10 +118,24 @@ Private Sub V33StyleCompactSheet(ByVal sh As Worksheet)
     With sh.Range("L1:M18")
         .Interior.Pattern = xlNone
         .Borders.LineStyle = xlNone
+        .Font.Name = "맑은 고딕"
+        .Font.Size = 11
+        .Font.Color = RGB(33, 47, 61)
         .Font.Bold = False
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
     End With
+    sh.Range("L1:L18").NumberFormat = "h:mm;@"
     sh.Range("M1:M18").NumberFormat = "0"
-    sh.Range("L1:M" & (monthRow + 1)).Interior.Color = RGB(237, 241, 246)
+    Set active = sh.Range("L1:M" & (monthRow + 1))
+    active.Interior.Color = RGB(237, 241, 246)
+    For Each edge In Array(xlEdgeLeft, xlEdgeTop, xlEdgeBottom, xlEdgeRight, xlInsideHorizontal)
+        With active.Borders(edge)
+            .LineStyle = xlContinuous
+            .Weight = xlThin
+            .Color = RGB(215, 220, 227)
+        End With
+    Next edge
     If hourOn Then
         sh.Range("M2:M7").NumberFormat = "[h]:mm"
         sh.Range("L5:M5").Interior.Color = RGB(216, 233, 245)
