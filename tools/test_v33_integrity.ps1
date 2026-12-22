@@ -102,6 +102,7 @@ try{
  $s.Range('A2:K32').Sort($s.Range('A2'),2,[Type]::Missing,[Type]::Missing,1,[Type]::Missing,1,2)|Out-Null;Calc
  $r1=0;$r2=0;for($r=2;$r -le 32;$r++){if($s.Cells.Item($r,1).Value2 -eq $oldDate){$r1=$r};if($s.Cells.Item($r,1).Value2 -eq $oldDate2){$r2=$r}}
  OK ($r1 -gt 0 -and $r2 -gt 0) 'dates retained';Numeric $s ('C'+$r1) (7/24) 'sort retains date1';Numeric $s ('C'+$r2) (6/24) 'sort retains date2';Numeric $s ('E'+$r1) (1.5/24) 'sort retains exclusion'
+ $s.Activate();$s.Range('I2').Select();OK ($s.Range('A2').Value2 -eq $oldDate -and $s.Range('A3').Value2 -eq $oldDate2) 'fixed calendar restored before next input'
  SetV $s 'I2' 'retain';$failed=$xl.Run("'$($wb.Name)'!V33TestRollback",2028,3);Calc
  OK $failed 'forced reset rollback';Numeric $cfg 'B1' 2027 'reset rollback year';OK ($s.Range('I2').Value2 -eq 'retain') 'reset rollback note';Numeric $led 'B31' 10000 'reset rollback ledger'
  SetV $s 'F2' 1234;$xl.EnableEvents=$false;SetV $led 'B50' 9999;SetV $led 'Q50' 'orphan';$xl.EnableEvents=$true
