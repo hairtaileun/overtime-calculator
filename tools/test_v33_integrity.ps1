@@ -66,7 +66,7 @@ try{
  SetV $s 'C2' (25201/86400);Calc;OK (-not $s.Range('C2').Validation.Value) 'native input seconds predicate';foreach($a in 'F2','G2','H2'){Numeric $s $a 0 "bypass seconds formula guard $a"}
  SetV $s 'C2' (7/24);$s.Range('D2').Formula='=NA()';Calc;foreach($a in 'F2','G2','H2'){Numeric $s $a 0 "bypass Excel error $a"}
  SetV $s 'D2' (20/24);SetV $s 'K2' -42;Calc;Numeric $led 'O2' 0 'bypass negative amount excluded'
- SetV $s 'K2' '123';$s.Range('K2').NumberFormat='@';SetV $s 'K2' '123';Calc;Numeric $led 'O2' 0 'bypass numeric text amount excluded';$s.Range('K2').NumberFormat='General'
+ $fmt=$s.Range('K2').NumberFormat;$s.Range('K2').NumberFormat='@';SetV $s 'K2' '123';Calc;Numeric $led 'O2' 0 'bypass numeric text amount excluded';$s.Range('K2').NumberFormat=$fmt
  RestoreRow $s 2 $saved;$xl.EnableEvents=$true;Calc
  # Holiday compensation inverted: existing calculation and separate count.
  SetV $s 'B2' '휴일';SetV $s 'C2' (7/24);SetV $s 'D2' (10/24);SetV $cfg 'B6' '아니오';Calc
