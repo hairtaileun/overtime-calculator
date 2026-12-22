@@ -34,7 +34,7 @@ try{
  for($m=1;$m -le 12;$m++){
   $sh=$wb.Worksheets.Item($m.ToString()+'월');$last=if($m -eq 2){30}elseif($m -in 4,6,9,11){31}else{32}
   OK (($xl.WorksheetFunction.CountA($sh.Range('N1:O'+($last+4)))) -eq 0) "$m diagnostic columns empty"
-  OK ($sh.Range('E'+($last+1)).Value2 -eq '발생초근' -and -not $sh.Range('D'+($last+1)).Value2) "$m summaries moved"
+  OK ($sh.Range('E'+($last+1)).Value2 -eq '인정초근' -and -not $sh.Range('D'+($last+1)).Value2) "$m summaries moved"
   foreach($a in 'B2','C2','D2','E2','J2','K2'){OK ($sh.Range($a).Validation.ShowError -and -not $sh.Range($a).Validation.ShowInput) "$m $a stop no memo"}
   OK ($sh.Range('C2').NumberFormat -eq 'hh:mm' -and $sh.Range('D2').NumberFormat -eq 'hh:mm') "$m minute display"
  }
