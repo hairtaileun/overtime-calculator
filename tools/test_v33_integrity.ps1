@@ -7,7 +7,7 @@ function OK($condition,[string]$label){if(-not $condition){throw "FAIL $label"};
 function SetV($s,$a,$v){if($v -is [string]){$s.Range($a).Value2=[string]$v}else{$s.Range($a).Value2=[double]$v}}
 function SetMatrix($range,$values){
  $sh=$range.Worksheet;$sh.Activate();$rows=$values.GetLength(0);$cols=$values.GetLength(1)
- $stage=$sh.Range('S100').Resize($rows,$cols);$stage.NumberFormat='General'
+ $stage=$sh.Range('S100').Resize($rows,$cols);$stage.ClearFormats()
  for($i=0;$i -lt $rows;$i++){for($j=0;$j -lt $cols;$j++){
   $val=$values.GetValue($i,$j);$cell=$stage.Cells.Item($i+1,$j+1)
   if($val -is [string]){$cell.NumberFormat='@';$cell.Value2=[string]$val;OK ($cell.Value2 -ceq $val) 'native paste source text'}
