@@ -167,6 +167,7 @@ try{
  }
  $batch=[Collections.Generic.List[string]]::new();foreach($line in $canon){$batch.Add($line);if($line -eq 'End Sub'){$mod.InsertLines($mod.CountOfLines+1,($batch -join "`r`n"));$batch.Clear()}}
  Write-Host ('VBA_LINES='+$mod.CountOfLines)
+ $wb.SaveCopyAs((Join-Path (Split-Path $dst) 'checkpoint-vba.xlsm'));Write-Host 'CHECKPOINT_VBA_SAVED'
  # Integer B8 validation in the event guard as well as native validation and formula check.
  $mod=$wb.VBProject.VBComponents.Item($wb.CodeName).CodeModule
  $st=$mod.ProcStartLine('V33CheckSettings',0);$ct=$mod.ProcCountLines('V33CheckSettings',0);$changed=$false
@@ -175,11 +176,11 @@ try{
   if($line.Contains('V33NumberRange(b, 0, 2208, False)')){$mod.ReplaceLine($r,$line.Replace('V33NumberRange(b, 0, 2208, False)','V33NumberRange(b, 0, 2208, True)').Replace('0~2208 시간 수치','0~2208 정수 시간'));$changed=$true}
  }
  if(-not $changed){throw 'missing settings procedure guard'}
- $cfg.Activate();$cfg.Range('B1').Select();$xl.Calculation=-4105;$xl.CalculateFullRebuild();$wb.Save();$wb.Close($false);$wb=$null
+ $cfg.Activate();$cfg.Range('B1').Select();$xl.Calculation=-4105;$xl.CalculateFullRebuild();$savePath=Join-Path (Split-Path $dst) 'candidate-reopen.xlsm';$wb.SaveCopyAs($savePath);Write-Host 'CHECKPOINT_FINAL_COPY_SAVED';$wb.Close($false);$wb=$null;Copy-Item -LiteralPath $savePath -Destination $dst -Force
  # Execute real macro after reopening, verifying canonical repair does not undo new layout.
  $xl.AutomationSecurity=1;$xl.EnableEvents=$true;$wb=$xl.Workbooks.Open($dst)
  $xl.Run("'$($wb.Name)'!V33ApplyReset",2027,$true)|Out-Null
- $xl.CalculateFullRebuild();$wb.ForceFullCalculation=$true;$wb.Save();$wb.Close($false);$wb=$null
+ $xl.CalculateFullRebuild();$wb.ForceFullCalculation=$true;$finalPath=Join-Path (Split-Path $dst) 'candidate-reset.xlsm';$wb.SaveCopyAs($finalPath);$wb.Close($false);$wb=$null;Copy-Item -LiteralPath $finalPath -Destination $dst -Force
  Write-Host "CANDIDATE_SHA256=$((Get-FileHash -LiteralPath $dst).Hash)"
 }catch{Write-Host ("BUILD_FAILURE="+$_.Exception.Message);Write-Host $_.InvocationInfo.PositionMessage;Write-Host $_.ScriptStackTrace;throw}
 finally{if($null -ne $wb){try{$wb.Close($false)}catch{}};if($null -ne $xl){try{$xl.AutomationSecurity=$sec;$xl.Quit()}catch{};[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($xl)}}
