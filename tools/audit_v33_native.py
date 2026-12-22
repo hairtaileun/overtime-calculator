@@ -6,8 +6,8 @@ from pathlib import Path
 
 P=Path("2027초과v3.3.xlsm")
 NS={"x":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-VBA_SHA="e1bbb993ea409cca1d607fb56b568242f99debf7b1f724fde0280684584e5ff5"
-EXPECTED_SHA="bede1175295f01c1c2ff0e75df1d8116ad7d02736319ba445e4d501ac57415ee"
+VBA_SHA="22e2fdbbc7ce73426836a087d763db2e93f88472dd623ea63e4350a14af4ea1c"
+EXPECTED_SHA="66c820b647e54fae4001f60bd9518c4d8c55b6cbaed79e4d284c84fcab0e0d6c"
 def need(x,msg):
     if not x: raise AssertionError(msg)
     print("V33_AUDIT_PASS",msg)
@@ -81,6 +81,15 @@ def main():
         w=ET.fromstring(z.read("xl/workbook.xml"))
         need([x.attrib["name"] for x in w.findall("x:sheets/x:sheet",NS)]==["설정","급량"]+[f"{m}월" for m in range(1,13)],"14-sheets")
         need(any(n.get("name")=="V33Vendors" for n in w.findall("x:definedNames/x:definedName",NS)),"vendor-name")
+        styles=ET.fromstring(z.read("xl/styles.xml")); xfs=list(styles.find("x:cellXfs",NS)); borders=list(styles.find("x:borders",NS))
+        def xf(c,default=0):return xfs[int(c.get("s",default))] if c is not None else xfs[default]
+        def border(style):return borders[int(style.get("borderId","0"))]
+        def plain(style):
+            b=border(style)
+            return not any(e.get("style") for e in b) and b.get("diagonalUp","0")!="1" and b.get("diagonalDown","0")!="1"
+        def centered(style):
+            a=style.find("x:alignment",NS)
+            return a is not None and a.get("horizontal")=="center"
         count=days=0
         for i in range(1,15):
             doc=ET.fromstring(z.read(f"xl/worksheets/sheet{i}.xml"))
@@ -89,11 +98,19 @@ def main():
             need(all(v.get("showGridLines","1")=="1" for v in doc.findall("x:sheetViews/x:sheetView",NS)),f"gridlines-{i}")
             need(all(v.get("showInputMessage","0")!="1" for v in doc.findall("x:dataValidations/x:dataValidation",NS)),f"no-input-memos-{i}")
             need(not any(c.get("t")=="e" for c in d.values()),f"no-cached-errors-{i}")
+            b=border(xf(d.get("A1")))
+            need(b.get("diagonalUp","0")!="1" and b.get("diagonalDown","0")!="1",f"no-diagonal-A1-{i}")
             def v(a):return content(d.get(a),shared)
             def f(a):return formula(d.get(a))
             if i==1:
-                for a,e in {"B1":"2027","B2":"8","B3":"67","B6":"아니오","B7":"20","B8":"177","B9":"60","B10":"아니오","B11":"아니오","B12":"정상","B13":"정상","B14":"정상","B15":"2027"}.items():need(v(a)==e,a)
-                need(abs(float(v("B4"))-6/24)<1e-9 and abs(float(v("B5"))-23/24)<1e-9,"recognition-hours")
+                for a,e in {"B1":"2027","B2":"8","B3":"67","B6":"예","B7":"20","B8":"177","B9":"60","B10":"아니오","B11":"아니오","B12":"정상","B13":"정상","B14":"정상","B15":"2027"}.items():need(v(a)==e,a)
+                need(abs(float(v("B4"))-6/24)<1e-9 and abs(float(v("B5"))-20/24)<1e-9,"recognition-hours")
+                need(all(centered(xf(d.get(f"B{r}"))) for r in range(1,16)),"settings-center")
+                need(xf(d.get("B8")).get("numFmtId")=="1","quarter-integer-display")
+                for col,expected in (("F",["2027","8","67","0.25","0.833333333333333","예","20","177","60","아니오","아니오"]),("G",["2027","8","67","0.25","0.958333333333333","아니오","20","177","60","예","아니오"])):
+                    for j,e in enumerate(expected):
+                        x=v(f"{col}{j+2}")
+                        need(abs(float(x)-float(e))<1e-9 if j in (3,4) else x==e,f"preset-{col}-{j+2}")
             elif i==2:
                 need(any(n.startswith("xl/tables/table") for n in z.namelist()),"expandable-vendor-table")
                 need("SUMPRODUCT" in f("O2") and "IFERROR" in f("O2") and "V33Vendors" in f("O2"),"exact-literal-vendor")
@@ -102,8 +119,14 @@ def main():
                 m=i-2; last=30 if m==2 else 31 if m in (4,6,9,11) else 32
                 need(not any(v(a) or f(a) for a in d if re.fullmatch(r"[NO]\d+",a)),f"diagnostic-columns-removed-{m}")
                 need(all(v(f"E{last+1+i}")==label and not v(f"D{last+1+i}") for i,label in enumerate(("발생초근","상한미달","상한초과","휴근"))),f"summary-labels-{m}")
+                need(all(centered(xf(d.get(f"E{last+1+i}"))) for i in range(4)),f"summary-center-{m}")
+                cols=doc.findall("x:cols/x:col",NS)
+                for k in (10,11):
+                    defaults=[int(c.get("style","0")) for c in cols if int(c.get("min"))<=k<=int(c.get("max"))]
+                    need(all(plain(xfs[j]) for j in defaults),f"column-border-none-{m}-{k}")
+                need(all(plain(xf(c)) for a,c in d.items() if re.fullmatch(r"[JK]\d+",a) and coord(a)[1]>=44),f"tail-no-border-{m}")
                 if m%3==0:
-                    need(all(not v(f"{c}{r}") and f(f"{c}{r}") for c in "LM" for r in range(1,17)),f"quarter-blocks-blank-{m}")
+                    need(v("L1")=="월상한시간" and v("L2")=="월인정시간" and all(not v(f"{c}{r}") and f(f"{c}{r}") for c in "LM" for r in range(3,19)),f"quarter-compact-default-{m}")
                 for r in range(2,last+1):
                     need(all(not v(f"{c}{r}") for c in "CDIJK"),f"clean-{m}-{r}")
                     need(f(f"E{r}")==f'IF($B{r}="평일",TIME(1,0,0),0)',f"exclusion-{m}-{r}")
@@ -114,7 +137,7 @@ def main():
                     holiday=dt.weekday()>=5 or dt.strftime("%m%d") in holidays
                     need(v(f"B{r}")==("휴일" if holiday else "평일"),f"calendar-{m}-{r}")
                     count+=holiday;days+=1
-                need("설정!$B$13" in f(f"H{last+1}") and "설정!$B$14" in f("M17" if m%3==0 else "M1"),f"independent-settings-{m}")
+                need("설정!$B$13" in f(f"H{last+1}") and "설정!$B$14" in f("M1"),f"independent-settings-{m}")
         need(days==365 and count==119,"calendar-365-days-119-holidays")
     print("V33_AUDIT_RESULT",hashlib.sha256(P.read_bytes()).hexdigest(),P.stat().st_size)
 if __name__=="__main__":main()
