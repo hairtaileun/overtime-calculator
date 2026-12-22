@@ -75,6 +75,7 @@ try{
  }
  # Normalize read area row heights without disturbing the form control's original row 1 height.
  $cfg.Range('2:12').RowHeight=22;$cfg.Range('13:13').RowHeight=18
+ Write-Host ('READONLY='+$wb.ReadOnly+' PATH='+$wb.FullName);$wb.SaveCopyAs((Join-Path (Split-Path $dst) 'checkpoint-settings.xlsm'));Write-Host 'CHECKPOINT_SETTINGS_SAVED'
  # Keep exact primary displayed rows, no extra helper columns or sheets.
  $guardH='OR(설정!$B$12<>"정상",설정!$B$14<>"정상")'
  $guardM='OR(설정!$B$12<>"정상",설정!$B$13<>"정상")'
@@ -149,7 +150,9 @@ try{
   for($r=1;$r -le $(if($m%3 -eq 0){18}else{2});$r++){foreach($col in 'L','M'){$x=$sh.Range($col+$r);if($x.HasFormula){$lines.Add('        sh.Range("'+$col+$r+'").Formula2 = '+(VbaString ([string]$x.Formula2)))}}}
   $lines.Add('End Sub')
   Write-Host ('MONTH_COMPLETE='+$m)
+  if($m -eq 3){$wb.SaveCopyAs((Join-Path (Split-Path $dst) 'checkpoint-quarter.xlsm'));Write-Host 'CHECKPOINT_QUARTER_SAVED'}
  }
+ $wb.SaveCopyAs((Join-Path (Split-Path $dst) 'checkpoint-all-layout.xlsm'));Write-Host 'CHECKPOINT_LAYOUT_SAVED'
  $mod=$wb.VBProject.VBComponents.Item('Module1').CodeModule
  $st=$mod.ProcStartLine('V33RestoreMonth',0);$ct=$mod.ProcCountLines('V33RestoreMonth',0);$mod.DeleteLines($st,$ct)
  $canon=[Collections.Generic.List[string]]::new()
@@ -162,7 +165,8 @@ try{
   if($parts.Count -gt 24){throw 'VBA continuation limit'}
   $canon.Add($prefix+($parts -join " & _`r`n            "))
  }
- $mod.AddFromString(($canon -join "`r`n"))
+ $batch=[Collections.Generic.List[string]]::new();foreach($line in $canon){$batch.Add($line);if($line -eq 'End Sub'){$mod.InsertLines($mod.CountOfLines+1,($batch -join "`r`n"));$batch.Clear()}}
+ Write-Host ('VBA_LINES='+$mod.CountOfLines)
  # Integer B8 validation in the event guard as well as native validation and formula check.
  $mod=$wb.VBProject.VBComponents.Item($wb.CodeName).CodeModule
  $st=$mod.ProcStartLine('V33CheckSettings',0);$ct=$mod.ProcCountLines('V33CheckSettings',0);$changed=$false
