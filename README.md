@@ -98,3 +98,5 @@ B1은 재생성할 기준년도이며 B15는 실제 생성된 기준년도입니
 - 재현: 이전 커밋 `05142e1783fe17ad0efa9d77902cf9e1e8828d07`의 배포본을 Windows Microsoft Excel에서 `tools/v33_efficiency/build.ps1`에 입력하고, 같은 폴더의 테스트와 기존 회귀 스크립트를 실행합니다.
 
 - [실제 Windows Excel 검증 로그](https://github.com/hairtaileun/ai-host-orchestrator/actions/runs/51321468201)
+
+- 최종 검증: 실제 Windows Excel 80,897건, OOXML 구조 2,591건 통과. 기존 14개 시트의 7,283개 셀 및 1,778개 수식과 7,133개 서식 셀 일치. 정상 입력 80회 실행 추적에서 화면 갱신 중지 60회→0회, 월/장부/설정의 반복 서식 처리 80회→0회. 수정본의 안정된 화면 영역 샘플 247개에서 변화 없음(원본의 사용자가 체감한 깜빡임을 동일한 화면 샘플에서 재현하지는 못했습니다). 실제 Excel Copy/PasteSpecial 반복 검증으로 정상 복사 상태 유지 확인.
