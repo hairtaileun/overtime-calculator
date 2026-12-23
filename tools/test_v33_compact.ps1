@@ -24,7 +24,7 @@ function PastePreset($cfg,$col,$expected){
 try{
  $xl=New-Object -ComObject Excel.Application;$xl.Visible=$false;$xl.DisplayAlerts=$false;$sec=$xl.AutomationSecurity;$xl.AutomationSecurity=1
  $wb=$xl.Workbooks.Open($p,0,$true);$cfg=$wb.Worksheets.Item('설정');$s=$wb.Worksheets.Item('3월')
- $default=@(2027,8,67,(6/24),(20/24),'예',20,177,60,'아니오','아니오');$other=@(2027,8,67,(6/24),(23/24),'아니오',20,177,60,'예','아니오')
+ $default=@(2027,8,67,(6/24),(20/24),'예',20,177,60,'아니오','아니오');$other=@(2027,8,67,(6/24),(23/24),'아니오',20,177,60,'아니오','예')
  Preset $cfg 'F' $default;Preset $cfg 'G' $other
  foreach($sh in $wb.Worksheets){$sh.Activate();Check $xl.ActiveWindow.DisplayGridlines "$($sh.Name) gridlines";foreach($i in 5,6){Check ($sh.Range('A1').Borders.Item($i).LineStyle -eq -4142) "$($sh.Name) no diagonal $i"};Check (-not $xl.ActiveWindow.FreezePanes) "$($sh.Name) no freeze"}
  for($r=1;$r -le 15;$r++){Check ($cfg.Range('B'+$r).HorizontalAlignment -eq -4108) "setting centered $r"}
@@ -32,7 +32,7 @@ try{
  for($m=1;$m -le 12;$m++){
   $sh=$wb.Worksheets.Item($m.ToString()+'월');$last=if($m -eq 2){30}elseif($m -in 4,6,9,11){31}else{32}
   for($r=$last+1;$r -le $last+4;$r++){Check ($sh.Range('E'+$r).HorizontalAlignment -eq -4108) "$m centered summary $r"}
-  foreach($r in 44,100,1000,100000,1048576){foreach($col in 'J','K'){foreach($b in 5,6,7,8,9,10){Check ($sh.Range($col+$r).Borders.Item($b).LineStyle -eq -4142) "$m $col$r border $b"}}}
+  foreach($r in 51,100,1000,100000,1048576){foreach($col in 'J','K'){foreach($b in 5,6,7,8,9,10){Check ($sh.Range($col+$r).Borders.Item($b).LineStyle -eq -4142) "$m $col$r border $b"}}}
  }
  # Paste both complete presets into B1:B11 in a live workbook, retaining existing entries.
  SetV $s 'I2' 'keep';PastePreset $cfg 'G' $other;Check ($s.Range('I2').Value2 -eq 'keep') 'preset did not reset records'

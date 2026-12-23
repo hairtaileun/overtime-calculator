@@ -66,7 +66,7 @@ try{
  }
  OpenCase 'direct preset paste and quarter display four ways' {
   $cfg=Cfg;$cfg.Activate();$cfg.Range('G2:G12').Copy();$cfg.Range('B1:B11').PasteSpecial(-4163);$xl.CutCopyMode=0;Calc
-  Test 'general preset applied' ((V $cfg 'B6') -eq '아니오' -and (Near (V $cfg 'B5') (23/24)) -and (V $cfg 'B10') -eq '예') @{presets=(ReadCells $cfg @('B5','B6','B10','B11'))}
+  Test 'general preset applied' ((V $cfg 'B6') -eq '아니오' -and (Near (V $cfg 'B5') (23/24)) -and (V $cfg 'B10') -eq '아니오' -and (V $cfg 'B11') -eq '예') @{presets=(ReadCells $cfg @('B5','B6','B10','B11'))}
   foreach($h in '예','아니오'){foreach($meal in '예','아니오'){
    Put $cfg 'B11' $h;Put $cfg 'B10' $meal;Calc
    $nr=1+7*[int]($h -eq '예')+7*[int]($meal -eq '예')

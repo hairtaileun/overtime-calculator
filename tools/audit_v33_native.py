@@ -6,8 +6,8 @@ from pathlib import Path
 
 P=Path("2027초과v3.3.xlsm")
 NS={"x":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-VBA_SHA="3432a0df71925a4c508a8a68f98cbfe03adc21cdb9c7facaa7e3401919c45770"
-EXPECTED_SHA="b4135d588c89c96e30e1ab2783fd775427c4125b7951e9aafcc27068eb4ca23f"
+VBA_SHA="5ce5d988741b998d21e4c482efb387a382f82f9deaec65ddafb219e5c3573963"
+EXPECTED_SHA="4ff6d7d2c8776b686195e1f40b26cba212154da4994a884d15c6ce9aeb30e74b"
 def need(x,msg):
     if not x: raise AssertionError(msg)
     print("V33_AUDIT_PASS",msg)
@@ -117,7 +117,7 @@ def main():
                 need(abs(float(v("B4"))-6/24)<1e-9 and abs(float(v("B5"))-20/24)<1e-9,"recognition-hours")
                 need(all(centered(xf(d.get(f"B{r}"))) for r in range(1,16)),"settings-center")
                 need(xf(d.get("B8")).get("numFmtId")=="1","quarter-integer-display")
-                for col,expected in (("F",["2027","8","67","0.25","0.833333333333333","예","20","177","60","아니오","아니오"]),("G",["2027","8","67","0.25","0.958333333333333","아니오","20","177","60","예","아니오"])):
+                for col,expected in (("F",["2027","8","67","0.25","0.833333333333333","예","20","177","60","아니오","아니오"]),("G",["2027","8","67","0.25","0.958333333333333","아니오","20","177","60","아니오","예"])):
                     for j,e in enumerate(expected):
                         x=v(f"{col}{j+2}")
                         need(abs(float(x)-float(e))<1e-9 if j in (3,4) else x==e,f"preset-{col}-{j+2}")
@@ -143,7 +143,7 @@ def main():
                 for k in (10,11):
                     defaults=[int(c.get("style","0")) for c in cols if int(c.get("min"))<=k<=int(c.get("max"))]
                     need(all(plain(xfs[j]) for j in defaults),f"column-border-none-{m}-{k}")
-                need(all(plain(xf(c)) for a,c in d.items() if re.fullmatch(r"[JK]\d+",a) and coord(a)[1]>=44),f"tail-no-border-{m}")
+                need(all(plain(xf(c)) for a,c in d.items() if re.fullmatch(r"[JK]\d+",a) and coord(a)[1]>=51),f"tail-no-border-{m}")
                 if m%3==0:
                     need(v("L1")=="월상한시간" and v("L2")=="월인정시간" and all(not v(f"{c}{r}") and f(f"{c}{r}") for c in "LM" for r in range(3,17)) and all(not v(f"{c}{r}") and not f(f"{c}{r}") for c in "LM" for r in (17,18)),f"quarter-compact-default-{m}")
                 for r in range(2,last+1):

@@ -265,7 +265,7 @@ try{
  # Ensure changed input year cannot reinterpret old dates when events are disabled.
  $xl.EnableEvents=$false
  Set-Value $cfg 'B1' 2028;Calc
- Check ($cfg.Range('B12').Value2 -eq '설정 오류') 'macro-disabled year mismatch blocked'
+ Check ($cfg.Range('B12').Value2 -eq '정상') 'pending requested year does not invalidate actual calendar'
  Near $cfg.Range('B15').Value2 2027 'generated year unchanged when events disabled'
  Set-Value $cfg 'B1' 2027;$xl.EnableEvents=$true
  # Existing regeneration macro must still work after adding configurable rows.
