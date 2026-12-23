@@ -62,7 +62,7 @@ try{
  Check ($s.Range('A5').DisplayFormat.Interior.Color -eq 16777215) 'ordinary day instantly restored'
  # Four independent quarter configurations; active blocks have distinct thick outlines.
  foreach($h in '아니오','예'){foreach($q in '아니오','예'){
-  $cfg.Range('B11').Value2=$h;$cfg.Range('B10').Value2=$q;$xl.CalculateFullRebuild()
+  $cfg.Range('B11').Value2=[string]$h;$cfg.Range('B10').Value2=[string]$q;$xl.CalculateFullRebuild()
   $hn=if($h -eq '예'){7}else{0};$qn=if($q -eq '예'){7}else{0};$mr=1+$hn+$qn
   foreach($m in 3,6,9,12){
    $sh=$wb.Worksheets.Item("$($m)월")

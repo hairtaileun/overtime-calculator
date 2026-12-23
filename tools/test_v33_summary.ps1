@@ -38,13 +38,13 @@ function VerifyLayout([string]$tag){
 try{
  $xl=New-Object -ComObject Excel.Application;$xl.Visible=$false;$xl.DisplayAlerts=$false;$sec=$xl.AutomationSecurity;$xl.AutomationSecurity=1
  $wb=$xl.Workbooks.Open($p,0,$true);$cfg=$wb.Worksheets.Item('설정');VerifyLayout 'default'
- foreach($a in '아니오','예'){foreach($b in '아니오','예'){$cfg.Range('B11').Value2=$a;$cfg.Range('B10').Value2=$b;$xl.CalculateFullRebuild();VerifyLayout "$a/$b"}}
+ foreach($a in '아니오','예'){foreach($b in '아니오','예'){$cfg.Range('B11').Value2=[string]$a;$cfg.Range('B10').Value2=[string]$b;$xl.CalculateFullRebuild();VerifyLayout "$a/$b"}}
  # Count every actual holiday across all months, using a mix of valid single-start and complete records.
  $expected=@{};foreach($m in 1..12){$sh=$wb.Worksheets.Item("$($m)월");$n=0;$last=Last $m
   for($r=2;$r -le $last;$r++){if($sh.Range('A'+$r).Value2 -isnot [double]){continue};$sh.Range('C'+$r).Value2=([double]0);if($r%2 -eq 0){$sh.Range('D'+$r).Value2=(9/24)};if($sh.Range('B'+$r).Value2 -eq '휴일'){$n++}}
   $expected[$m]=$n
  }
- foreach($mode in '예','아니오','예'){$cfg.Range('B6').Value2=$mode;$xl.CalculateFullRebuild();foreach($m in 1..12){$sh=$wb.Worksheets.Item("$($m)월");$r=(Last $m)+4;$v=$sh.Range('F'+$r).Value2;$label=$sh.Range('E'+$r).Value2;if($mode -eq '예'){Check ($v -eq $expected[$m] -and $label -eq '휴근') "count all holidays $m $v expected=$($expected[$m])"}else{Check ($v -eq '' -and $label -eq '') "hide duty $m"}}}
+ foreach($mode in '예','아니오','예'){$cfg.Range('B6').Value2=[string]$mode;$xl.CalculateFullRebuild();foreach($m in 1..12){$sh=$wb.Worksheets.Item("$($m)월");$r=(Last $m)+4;$v=$sh.Range('F'+$r).Value2;$label=$sh.Range('E'+$r).Value2;if($mode -eq '예'){Check ($v -eq $expected[$m] -and $label -eq '휴근') "count all holidays $m $v expected=$($expected[$m])"}else{Check ($v -eq '' -and $label -eq '') "hide duty $m"}}}
  Check (($expected.Values|Measure-Object -Sum).Sum -eq 119) 'all 119 holidays'
  # Bypass validation to challenge formula guards, then explicitly restore via regeneration.
  $xl.EnableEvents=$false;$s=$wb.Worksheets.Item('1월');$s.Range('C2:D32').ClearContents();$s.Range('B2:B12').Value2='휴일';$s.Range('E2:E12').Value2=[double]0
