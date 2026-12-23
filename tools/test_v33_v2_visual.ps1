@@ -39,7 +39,7 @@ try{
  $xl=New-Object -ComObject Excel.Application;$xl.Visible=$false;$xl.DisplayAlerts=$false;$sec=$xl.AutomationSecurity;$xl.AutomationSecurity=1
  $wb=$xl.Workbooks.Open($p,0,$true);$cfg=$wb.Worksheets.Item('설정');$s=$wb.Worksheets.Item('1월');$feb=$wb.Worksheets.Item('2월')
  Check ($cfg.Range('E13').Hyperlinks.Count -eq 1 -and $cfg.Range('E13').Hyperlinks.Item(1).Address -ceq 'https://github.com/hairtaileun/overtime-calculator') 'latest URL hyperlink'
- Check ($cfg.Range('E21').Value2 -match '01:30' -and $cfg.Range('E21').Value2 -match '총 제외시간') 'manual exclusion guidance'
+ Check ($cfg.Range('F25').Value2 -match '01:30' -and $cfg.Range('F25').Value2 -match '총 제외시간') 'manual exclusion guidance'
  Check ($wb.Worksheets.Item('급량').ListObjects.Item('V33Ledger').ShowAutoFilter) 'ledger filter retained'
  for($m=1;$m -le 12;$m++){
   $sh=$wb.Worksheets.Item("$($m)월");$last=if($m -eq 2){30}elseif($m -in 4,6,9,11){31}else{32};$actual=if($m -eq 2){29}else{$last}
