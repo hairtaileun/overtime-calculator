@@ -212,7 +212,7 @@ Public Sub V33MonthPresentation(ByVal sh As Worksheet, ByVal lastRow As Long)
     If sh.Name = "2월" And V33BlankDate(sh.Range("A30").Value2) Then lastRow = 29
     V33BaseAppearance sh.Range("B2:B" & lastRow), "mm""월""\ dd""일""", xlCenter, False, False, RGB(255,255,255), 1
     V33BaseAppearance sh.Range("C2:E" & lastRow), "hh:mm", xlCenter, False, False, -1, 1
-    V33BaseAppearance sh.Range("I2:I" & lastRow), "General", xlCenter, True, False, -1, 0
+    V33BaseAppearance sh.Range("I2:I" & lastRow), "General", xlCenter, True, False, -1, 1
     V33BaseAppearance sh.Range("J2:J" & lastRow), "@", xlCenter, True, False, -1, 0
     V33BaseAppearance sh.Range("K2:K" & lastRow), V33WonFormat(), xlCenter, False, False, -1, 0
     V33DV sh.Range("B2:B" & lastRow), xlValidateList, "평일,휴일", "평일 또는 휴일을 선택하세요.", False
@@ -230,6 +230,7 @@ Public Sub V33MonthPresentation(ByVal sh As Worksheet, ByVal lastRow As Long)
     Set fc = sh.Range("J2:K" & lastRow).FormatConditions.Add(Type:=xlExpression, Formula1:="=IFERROR(OR(AND($K2<>"""",OR($J2="""",$A2="""",COUNT($K2)<>1,$K2<0,$K2<>INT($K2))),AND($J2<>"""",SUMPRODUCT(--IFERROR((V33Vendors&"""")=($J2&""""),FALSE))<>1)),TRUE)")
     fc.Interior.Color = RGB(252,228,225): fc.Font.Color = RGB(153,32,32): fc.StopIfTrue = True
     If sh.Name = "2월" Then V33FebruaryReserve sh
+    V33MonthBorders sh, lastRow
 End Sub
 
 Public Sub V33LedgerPresentation(ByVal sh As Worksheet, ByVal nr As Long)
@@ -282,7 +283,7 @@ Public Sub V33FebruaryReserve(ByVal sh As Worksheet)
         sh.Range("A30:K30").Interior.Pattern = xlNone
         sh.Range("B30:E30,J30:K30").Validation.Delete
         sh.Range("E30:H30").NumberFormat = ";;;"
-        With sh.Range("A29:H29").Borders(xlEdgeBottom)
+        With sh.Range("A29:I29").Borders(xlEdgeBottom)
             .LineStyle = xlContinuous: .Weight = xlThin: .Color = RGB(0,0,0)
         End With
     Else
@@ -292,4 +293,35 @@ Public Sub V33FebruaryReserve(ByVal sh As Worksheet)
         sh.Range("B30").Interior.Color = RGB(255,255,255)
         sh.Range("F30:H30").Interior.Color = RGB(255,255,255)
     End If
+End Sub
+
+' Keep the remarks grid and the two vertical separators without horizontal tail borders.
+Public Sub V33MonthBorders(ByVal sh As Worksheet, ByVal lastRow As Long)
+    Dim edge As Variant
+    For Each edge In Array(xlEdgeLeft, xlEdgeTop, xlEdgeBottom, xlEdgeRight, xlInsideHorizontal)
+        With sh.Range("I1:I" & lastRow).Borders(edge)
+            .LineStyle = xlContinuous: .Weight = xlThin: .Color = RGB(0,0,0)
+        End With
+    Next edge
+    V33MonthRails sh
+End Sub
+
+Public Sub V33MonthRails(ByVal sh As Worksheet)
+    Dim cfg As Worksheet, activeLast As Long
+    activeLast = 2
+    Set cfg = ThisWorkbook.Worksheets("설정")
+    If Val(sh.Name) Mod 3 = 0 Then
+        If Not IsError(cfg.Range("B10").Value2) Then If cfg.Range("B10").Value2 = "예" Then activeLast = activeLast + 7
+        If Not IsError(cfg.Range("B11").Value2) Then If cfg.Range("B11").Value2 = "예" Then activeLast = activeLast + 7
+    End If
+    With sh.Range("J1:J50").Borders(xlEdgeLeft)
+        .LineStyle = xlContinuous: .Weight = xlThin: .Color = RGB(0,0,0)
+    End With
+    ' The existing summary outline shares the K/L boundary. Keep it medium.
+    With sh.Range("K1:K" & activeLast).Borders(xlEdgeRight)
+        .LineStyle = xlContinuous: .Weight = xlMedium: .Color = RGB(0,0,0)
+    End With
+    With sh.Range("K" & (activeLast + 1) & ":K50").Borders(xlEdgeRight)
+        .LineStyle = xlContinuous: .Weight = xlThin: .Color = RGB(0,0,0)
+    End With
 End Sub

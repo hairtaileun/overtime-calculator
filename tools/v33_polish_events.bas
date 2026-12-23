@@ -161,37 +161,32 @@ Private Function V33CheckMonth(ByVal sh As Worksheet, ByVal r As Long, ByVal m A
 End Function
 
 Private Sub Workbook_SheetChange(ByVal Sh As Object, ByVal Target As Range)
-    Dim hit As Range, c As Range, area As Range, lastRow As Long, m As Long, oldYear As Long, y As Variant
+    Dim hit As Range, c As Range, area As Range, lastRow As Long, m As Long, priorScreen As Boolean
     Dim prior As Boolean, n As Long, msg As String, old As Variant, checked As Object
     prior = Application.EnableEvents
+    priorScreen = Application.ScreenUpdating
     On Error GoTo Failed
     If Sh.Name = "설정" Then
         Set hit = Application.Intersect(Target, Sh.Range("B1:B11,B15"))
         If hit Is Nothing Then Exit Sub
         If IsEmpty(v33CfgState) Then V33CaptureSettings
-        y = Sh.Range("B1").Value2: oldYear = V33GeneratedYearValue()
         Application.EnableEvents = False
+        Application.ScreenUpdating = False
         Sh.Range("B15").Formula = "=V33GeneratedYear"
         msg = V33CheckSettings(Sh, hit)
         If Len(msg) > 0 Then
             Sh.Range("B1:B11").Formula2 = v33CfgState
             V33SettingsPresentation Sh
             Application.EnableEvents = prior
+            Application.ScreenUpdating = priorScreen
             V33InputError msg
             Exit Sub
         End If
         V33SettingsPresentation Sh
-        If CLng(y) <> oldYear Then
-            Sh.Range("B1:B11").Formula2 = v33CfgState
-            Sh.Range("B1").Value2 = oldYear
-            Application.EnableEvents = prior
-            If Target.CountLarge <> 1 Then V33InputError "기준년도는 다른 설정과 함께 변경할 수 없습니다.": Exit Sub
-            V33RequestReset CLng(y)
-        Else
-            V33CaptureSettings
-            If Not Application.Intersect(hit, Sh.Range("B10:B11")) Is Nothing Then V33FormatCompactSummaries
-            Application.EnableEvents = prior
-        End If
+        V33CaptureSettings
+        If Not Application.Intersect(hit, Sh.Range("B10:B11")) Is Nothing Then V33FormatCompactSummaries
+        Application.EnableEvents = prior
+        Application.ScreenUpdating = priorScreen
         Exit Sub
     ElseIf Sh.Name = "급량" Then
         Set hit = Application.Intersect(Target, Sh.Range("A2:Q1048576"))
@@ -206,6 +201,7 @@ Private Sub Workbook_SheetChange(ByVal Sh As Object, ByVal Target As Range)
         Set hit = Application.Intersect(Target, Sh.Range("B2:K" & lastRow))
         If hit Is Nothing Then Exit Sub
         Application.EnableEvents = False
+        Application.ScreenUpdating = False
         If v33MonthValues Is Nothing Then V33CaptureMonths
         If Not v33MonthValues.Exists(Sh.Name) Then Err.Raise 5, , "기존 날짜 기록을 확인할 수 없습니다."
         old = v33MonthValues(Sh.Name)
@@ -241,6 +237,7 @@ Private Sub Workbook_SheetChange(ByVal Sh As Object, ByVal Target As Range)
         V33CaptureMonth Sh, lastRow
     End If
     Application.EnableEvents = prior
+    Application.ScreenUpdating = priorScreen
     Exit Sub
 RejectMonth:
     V33RestoreMonthInputs Sh, Target, lastRow
@@ -248,11 +245,13 @@ RejectMonth:
     V33CaptureDayTypes
     V33CaptureMonth Sh, lastRow
     Application.EnableEvents = prior
+    Application.ScreenUpdating = priorScreen
     V33InputError msg
     Exit Sub
 Failed:
     n = Err.Number: msg = Err.Description
     Application.EnableEvents = prior
+    Application.ScreenUpdating = priorScreen
     Err.Raise n, "Workbook_SheetChange", msg
 End Sub
 

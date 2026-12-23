@@ -31,7 +31,7 @@ function VerifyLayout([string]$tag){
   Outline $sh $r ($r+1) "$tag $m month";Style $sh.Range('M'+($r+1)) $true "$tag $m accepted";$labels+=@('월상한시간','월인정시간')
   Check ($sh.Range('M'+($r+1)).NumberFormat -eq '[h]:mm') 'month time format'
   for($i=1;$i -le $labels.Count;$i++){Check ($sh.Range('L'+$i).Value2 -ceq $labels[$i-1]) "$tag $m label $i"}
-  if($m%3 -eq 0){for($i=$labels.Count+1;$i -le 18;$i++){foreach($c in 'L','M'){$a=$sh.Range($c+$i);Check (($null -eq $a.Value2 -or $a.Value2 -eq '') -and $a.DisplayFormat.Interior.Pattern -eq -4142) "$tag $m $c$i empty";foreach($edge in 7,9,10){Check ($a.Borders.Item($edge).LineStyle -eq -4142) "$tag $m $c$i residual border"}}}}
+  if($m%3 -eq 0){for($i=$labels.Count+1;$i -le 18;$i++){foreach($c in 'L','M'){$a=$sh.Range($c+$i);Check (($null -eq $a.Value2 -or $a.Value2 -eq '') -and $a.DisplayFormat.Interior.Pattern -eq -4142) "$tag $m $c$i empty";foreach($edge in 7,9,10){Check (($a.Borders.Item($edge).LineStyle -eq -4142) -or ($c -eq 'L' -and $edge -eq 7 -and $a.Borders.Item($edge).LineStyle -eq 1 -and $a.Borders.Item($edge).Weight -eq 2 -and $a.Borders.Item($edge).Color -eq 0)) "$tag $m $c$i residual border except K rail"}}}}
   Check ($sh.Range('G'+$end).Value2 -eq '발생급량') "$tag $m raw meal label"
  }
 }

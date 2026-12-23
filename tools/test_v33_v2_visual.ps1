@@ -72,7 +72,7 @@ try{
    for($r=$mr+2;$r -le 18;$r++){
     foreach($c in 'L','M'){
      $a=$sh.Range($c+$r);Check (-not $a.Value2 -and $a.DisplayFormat.Interior.Pattern -eq -4142) "$m $c$r blank"
-     foreach($edge in 7,9,10){Check ($a.Borders.Item($edge).LineStyle -eq -4142) "$m $c$r no residual $edge"}
+     foreach($edge in 7,9,10){Check (($a.Borders.Item($edge).LineStyle -eq -4142) -or ($c -eq 'L' -and $edge -eq 7 -and $a.Borders.Item($edge).LineStyle -eq 1 -and $a.Borders.Item($edge).Weight -eq 2 -and $a.Borders.Item($edge).Color -eq 0)) "$m $c$r no residual $edge except K rail"}
     }
    }
   }
