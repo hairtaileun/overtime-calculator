@@ -38,7 +38,7 @@ try{
   foreach($a in 'B2','C2','D2','E2','J2','K2'){OK ($sh.Range($a).Validation.ShowError -and -not $sh.Range($a).Validation.ShowInput) "$m $a stop no memo"}
   OK ($sh.Range('C2').NumberFormat -eq 'hh:mm' -and $sh.Range('D2').NumberFormat -eq 'hh:mm') "$m minute display"
  }
- foreach($a in 'B1','B2','B3','B4','B5','B6','B7','B8','B9','B10','B11'){OK ($cfg.Range($a).Validation.ShowError -and -not $cfg.Range($a).Validation.ShowInput) "settings $a stop no memo"}
+ foreach($a in 'B1','B2','B3','B4','B5','B6','B7','B8','B9','B10','B11','B12'){OK ($cfg.Range($a).Validation.ShowError -and -not $cfg.Range($a).Validation.ShowInput) "settings $a stop no memo"}
  SetV $cfg 'B5' (23/24);SetV $cfg 'B6' '아니오'
  # Native data-validation predicates, then event-level restore of invalid changes.
  SetV $s 'B2' '평일';SetV $s 'C2' (7/24);SetV $s 'D2' (20/24)
@@ -108,7 +108,8 @@ try{
  SetV $s 'F2' 1234;$xl.EnableEvents=$false;SetV $led 'B50' 9999;SetV $led 'Q50' 'orphan';$xl.EnableEvents=$true
  $xl.Run("'$($wb.Name)'!V33ApplyReset",2028,$true)|Out-Null;Calc
  OK ($s.Range('F2').HasFormula -and $led.Range('O2').HasFormula) 'canonical formulas restored';OK (-not $led.Range('B50').Value2 -and -not $led.Range('Q50').Value2) 'outside table cleared'
- OK ($feb.Range('A30').Value2 -is [double]) 'leap day real date';Numeric $cfg 'B15' 2028 'year authoritative'
+ OK ($feb.Range('A30').Value2 -is [double]) 'leap day real date';Numeric $cfg 'B16' 2028 'year authoritative'
  $wb.Close($false);$wb=$null;Write-Host "V33_INPUT_UI_PASS=$checks"
 }catch{Write-Host $_.InvocationInfo.PositionMessage;Write-Host $_.ScriptStackTrace;throw}finally{if($null -ne $wb){try{$wb.Close($false)}catch{}};if($null -ne $xl){try{$xl.AutomationSecurity=$sec;$xl.Quit()}catch{};[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($xl)}}
 if((Get-FileHash -LiteralPath $p).Hash -ine $ExpectedSha256){throw 'candidate changed'}
+

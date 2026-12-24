@@ -6,8 +6,8 @@ from pathlib import Path
 
 P=Path("2027초과v3.3.xlsm")
 NS={"x":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-VBA_SHA="3eb08f3ee076ff1e28594bdeb2ede3a703262e1a07fc6448beffc7412880afbb"
-EXPECTED_SHA="c352b9e104c201786197498ec4f29e763591eae31e2e71799f7fa7961111fa52"
+VBA_SHA="83c9d98f88c2024c28357c14e33b46605be1faeb8eeb84f1b52c5ebf92cc403a"
+EXPECTED_SHA="8692a7d2318e71c37ff770da9121dad62139cc94099df853d442e8a727447ca8"
 def need(x,msg):
     if not x: raise AssertionError(msg)
     print("V33_AUDIT_PASS",msg)
@@ -113,11 +113,11 @@ def main():
             def v(a):return content(d.get(a),shared)
             def f(a):return formula(d.get(a))
             if i==1:
-                for a,e in {"B1":"2027","B2":"8","B3":"67","B6":"예","B7":"20","B8":"177","B9":"60","B10":"아니오","B11":"아니오","B12":"정상","B13":"정상","B14":"정상","B15":"2027"}.items():need(v(a)==e,a)
+                for a,e in {"B1":"2027","B2":"8","B3":"67","B6":"예","B7":"20","B8":"177","B9":"60","B10":"아니오","B11":"아니오","B12":"아니오","B13":"정상","B14":"정상","B15":"정상","B16":"2027"}.items():need(v(a)==e,a)
                 need(abs(float(v("B4"))-4/24)<1e-9 and abs(float(v("B5"))-20/24)<1e-9,"recognition-hours")
-                need(all(centered(xf(d.get(f"B{r}"))) for r in range(1,16)),"settings-center")
+                need(all(centered(xf(d.get(f"B{r}"))) for r in range(1,17)),"settings-center")
                 need(xf(d.get("B8")).get("numFmtId")=="1","quarter-integer-display")
-                for col,expected in (("F",["2027","8","67","0.16666666666666666","0.833333333333333","예","20","177","60","아니오","아니오"]),("G",["2027","8","67","0.25","0.958333333333333","아니오","20","177","60","아니오","예"])):
+                for col,expected in (("F",["2027","8","67","0.16666666666666666","0.833333333333333","예","20","177","60","아니오","아니오","아니오"]),("G",["2027","8","67","0.25","0.958333333333333","아니오","20","177","60","아니오","예","예"])):
                     for j,e in enumerate(expected):
                         x=v(f"{col}{j+2}")
                         need(abs(float(x)-float(e))<1e-9 if j in (3,4) else x==e,f"preset-{col}-{j+2}")
@@ -157,9 +157,10 @@ def main():
                     holiday=dt.weekday()>=5 or dt.strftime("%m%d") in holidays
                     need(v(f"B{r}")==("휴일" if holiday else "평일"),f"calendar-{m}-{r}")
                     count+=holiday;days+=1
-                need("설정!$B$13" in f(f"H{last+1}") and "설정!$B$14" in f("M1"),f"independent-settings-{m}")
+                need("설정!$B$14" in f(f"H{last+1}") and "설정!$B$15" in f("M1"),f"independent-settings-{m}")
         need(days==365 and count==119,"calendar-365-days-119-holidays")
     print("V33_AUDIT_RESULT",hashlib.sha256(P.read_bytes()).hexdigest(),P.stat().st_size)
 if __name__=="__main__":main()
+
 
 

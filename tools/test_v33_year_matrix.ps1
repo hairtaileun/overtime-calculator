@@ -36,9 +36,9 @@ try{
    $spec["$m-$d"]=@{holiday=$holiday;a=$a;b=$b;e=$e}
   }
  }
- foreach($endLimit in 1200,1380){foreach($cap in 4,8){foreach($duty in '아니오','예'){foreach($hourOn in '아니오','예'){foreach($mealOn in '아니오','예'){
+ foreach($nonfield in '아니오','예'){foreach($endLimit in 1200,1380){foreach($cap in 4,8){foreach($duty in '아니오','예'){foreach($hourOn in '아니오','예'){foreach($mealOn in '아니오','예'){
   $scenarios++;$mealCap=if($cap -eq 4){25}else{20}
-  SetV $cfg 'B5' ($endLimit/1440);SetV $cfg 'B2' $cap;SetV $cfg 'B6' $duty;SetV $cfg 'B7' $mealCap;SetV $cfg 'B10' $mealOn;SetV $cfg 'B11' $hourOn
+  SetV $cfg 'B12' $nonfield;SetV $cfg 'B5' ($endLimit/1440);SetV $cfg 'B2' $cap;SetV $cfg 'B6' $duty;SetV $cfg 'B7' $mealCap;SetV $cfg 'B10' $mealOn;SetV $cfg 'B11' $hourOn
   $xl.CalculateFullRebuild();$qh=0;$qm=0;$qEventH=0;$qEventM=0
   for($m=1;$m -le 12;$m++){
    $sh=$wb.Worksheets.Item($m.ToString()+'월');$last=LastRow $m;$sum=$last+1;$days=[DateTime]::DaysInMonth(2027,$m);$vals=$sh.Range('F2:H'+($days+1)).Value2
@@ -47,23 +47,26 @@ try{
     $x=$spec["$m-$d"];$a=$x.a;$b=$x.b;$e=$x.e;$f=0;$g=0;$h=0
     if($null -ne $a -and $null -ne $b){
      if($x.holiday){
-      if($duty -eq '아니오'){$f=[Math]::Min($cap*60,[Math]::Max(0,[Math]::Min($b,$endLimit)-[Math]::Max($a,240)-$e))}
+      if($duty -eq '아니오'){$net=[Math]::Max(0,[Math]::Min($b,$endLimit)-[Math]::Max($a,240)-$e);if($nonfield -ne '예' -or $net -ge 60){$f=[Math]::Min($cap*60,$net)}}
      }else{
-      $start=$a;$end=$b
-      if($cap -eq 4){if($a -ge 480 -and $a -lt 540){$start=540};if($b -gt 1080 -and $b -lt 1141){$end=1080}}
-      $f=[Math]::Min($cap*60,[Math]::Max(0,[Math]::Min($end,$endLimit)-[Math]::Max($start,240)-540-$e))
+      if($nonfield -eq '예'){
+       $mor=[Math]::Max(0,[Math]::Min([Math]::Min($b,$endLimit),540)-[Math]::Max($a,240))
+       $aft=[Math]::Max(0,[Math]::Min($b,$endLimit)-[Math]::Max([Math]::Max($a,240),1080))
+       $gross=if($mor -ge 60){$mor+$aft}elseif($aft -ge 60){$aft}else{0}
+       $f=[Math]::Min($cap*60,[Math]::Max(0,$gross-$e))
+      }else{$f=[Math]::Min($cap*60,[Math]::Max(0,[Math]::Min($b,$endLimit)-[Math]::Max($a,240)-540-$e))}
      }
     }
     if($x.holiday){
-     if($duty -eq '아니오' -and $f -ge 61){$g=1}
+     if($duty -eq '아니오' -and $null -ne $a -and $null -ne $b -and ([Math]::Min($b,$endLimit)-[Math]::Max($a,240)-$e) -ge 60){$g=1}
      if($duty -eq '예' -and $null -ne $a){$rawDuty++}
     }else{
-     if($null -ne $a -and $a -le 479){$g=1}
-     if($null -ne $b -and $b -ge 1141){$h=1}
+     if($null -ne $a -and $a -le 480){$g=1}
+     if($null -ne $b -and $b -ge 1140){$h=1}
     }
     if([Math]::Abs([double](MatrixAt $vals ($d-1) 0)-($f/1440)) -gt 0.0000001){
      $rr=$d+1
-     Write-Host ("MATRIX_DIAGNOSTIC cap="+$cfg.Range('B2').Value2+" duty="+$cfg.Range('B6').Value2+" status="+$cfg.Range('B12').Value2+" date="+$sh.Range('A'+$rr).Value2+" B="+$sh.Range('B'+$rr).Value2+" C="+$sh.Range('C'+$rr).Value2+" D="+$sh.Range('D'+$rr).Value2+" E="+$sh.Range('E'+$rr).Value2+" a=$a b=$b e=$e holiday="+$x.holiday)
+     Write-Host ("MATRIX_DIAGNOSTIC cap="+$cfg.Range('B2').Value2+" duty="+$cfg.Range('B6').Value2+" status="+$cfg.Range('B13').Value2+" date="+$sh.Range('A'+$rr).Value2+" B="+$sh.Range('B'+$rr).Value2+" C="+$sh.Range('C'+$rr).Value2+" D="+$sh.Range('D'+$rr).Value2+" E="+$sh.Range('E'+$rr).Value2+" a=$a b=$b e=$e holiday="+$x.holiday)
      Write-Host ("MATRIX_FORMULA "+$sh.Range('F'+$rr).Formula2)
     }
     Near (MatrixAt $vals ($d-1) 0) ($f/1440) "scenario $scenarios month $m day $d hours"
@@ -95,8 +98,9 @@ try{
    }
   }
   Write-Host "YEAR_MATRIX_SCENARIO_PASS=$scenarios CUMULATIVE=$checks cap=$cap duty=$duty quarterHours=$hourOn quarterMeals=$mealOn end=$endLimit"
- }}}}}
+ }}}}}}
  Write-Host "V33_YEAR_MATRIX_PASS=$checks SCENARIOS=$scenarios"
  $wb.Close($false);$wb=$null
 }catch{Write-Host $_.InvocationInfo.PositionMessage;Write-Host $_.ScriptStackTrace;throw}finally{if($null -ne $wb){try{$wb.Close($false)}catch{}};if($null -ne $xl){try{$xl.AutomationSecurity=$sec;$xl.Quit()}catch{};[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($xl)}}
 if((Get-FileHash -LiteralPath $path).Hash -ine $ExpectedSha256){throw 'candidate changed'}
+
