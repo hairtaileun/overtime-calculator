@@ -82,8 +82,8 @@ try{
  # Holiday compensation inverted: existing calculation and separate count.
  SetV $s 'B2' '휴일';SetV $s 'C2' (7/24);SetV $s 'D2' (10/24);SetV $cfg 'B6' '아니오';Calc
  Numeric $s 'F2' (3/24) 'holiday without allowance overtime';Numeric $s 'G2' 1 'holiday without allowance meal';OK ($s.Range('E36').Value2 -eq '' -and $s.Range('F36').Value2 -eq '') 'no separate duty'
- SetV $cfg 'B6' '예';Calc;Numeric $s 'F2' 0 'holiday with allowance no overtime';Numeric $s 'G2' 0 'holiday with allowance no meal';Numeric $s 'F36' 1 'holiday with allowance counted'
- $s.Range('D2').ClearContents();Calc;Numeric $s 'F36' 1 'single start holiday counts'
+ SetV $cfg 'B6' '예';Calc;Numeric $s 'F2' 0 'holiday with allowance no overtime';Numeric $s 'G2' 0 'holiday with allowance no meal';Numeric $s 'F36' 0 'existing incomplete duty not counted'
+ $s.Range('D2').ClearContents();Calc;Numeric $s 'F36' 0 'single start holiday not counted'
  SetV $cfg 'B6' '아니오'
  # Original integrity: exact text vendor IDs and complete rollback.
  SetV $led 'A31' '001';SetV $led 'A32' '1';SetV $s 'J3' '001';SetV $s 'K3' 3000;SetV $s 'J4' '1';SetV $s 'K4' 4000;Calc

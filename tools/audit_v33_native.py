@@ -6,8 +6,8 @@ from pathlib import Path
 
 P=Path("2027초과v3.3.xlsm")
 NS={"x":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-VBA_SHA="0fa57bc4552876c89204377770ec0f7ddc6136c93a1affa30a8478d0b047f60f"
-EXPECTED_SHA="cfcef441958f84a213f842525f59eaa5605d46879c5c13fbbc40ae05278ba8c1"
+VBA_SHA="c4d0d39cba80c38f7a066e83d965d6127867c05460d2b588501e32e93cb5954a"
+EXPECTED_SHA="3a277cae309ba6ede67d29a642090968e8c49fb73f48a272ec40e01706098b10"
 def need(x,msg):
     if not x: raise AssertionError(msg)
     print("V33_AUDIT_PASS",msg)
@@ -140,6 +140,7 @@ def main():
                 need(all(centered(xf(d.get(f"E{last+1+i}"))) for i in range(4)),f"summary-center-{m}")
                 need(v(f"G{last+1}")=="인정급량" and v(f"G{last+4}")=="발생급량",f"meal-summary-label-{m}")
                 need("설정!$B$6" in f(f"E{last+4}") and "SUMPRODUCT" in f(f"F{last+4}"),f"duty-conditional-{m}")
+                need(f"V33M{m}C<=TIME(9,0,0)" in f(f"F{last+4}") and f"V33M{m}D>=TIME(18,0,0)" in f(f"F{last+4}") and f'V33M{m}D<>""' in f(f"F{last+4}"),f"duty-full-day-{m}")
                 cols=doc.findall("x:cols/x:col",NS)
                 for k in (10,11):
                     defaults=[int(c.get("style","0")) for c in cols if int(c.get("min"))<=k<=int(c.get("max"))]
