@@ -43,7 +43,7 @@ try{
    $cell=$s.Range("$c$r");if($cell.MergeArea.Cells.Item(1,1).Address() -ne $cell.Address()){continue}
    if([string]$cell.Text -ne ''){$req=[Math]::Max($req,(MeasureText $scratch $cell))}
   }
-  if($req -gt 0){$s.Rows.Item($r).RowHeight=[Math]::Max(22,[Math]::Ceiling($req+6))}
+  if($req -gt 0){$s.Rows.Item($r).RowHeight=[double][Math]::Max(22.0,[Math]::Ceiling($req+6))}
  }
  foreach($a in @((1..16|ForEach-Object{"A$_";"B$_"})+(1..13|ForEach-Object{"E$_";"F$_";"G$_"})+@('H1','H2','H4','H6','H8','H10','E14','E15','E16'))){
   $cell=$s.Range($a);$req=MeasureText $scratch $cell
