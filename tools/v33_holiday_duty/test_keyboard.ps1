@@ -47,9 +47,9 @@ try{
  $wb=$xl.Workbooks.Open($Workbook,0,$true);$cfg=$wb.Worksheets.Item('설정');$ledger=$wb.Worksheets.Item('급량')
  $sh=$wb.Worksheets.Item('1월')
  # Real keyboard entry: separate child detects and dismisses the actual warning window.
- $sh.Activate();$sh.Range('B2').Value2='휴일';$sh.Range('C2').Value2=8/24;$sh.Range('D2').Value2=18.5/24
  foreach($case in @(@('C2','09:01',(9/24)),@('D2','17:59',(18/24)))){
-  Start-Sleep -Milliseconds 1000
+  $sh=$wb.Worksheets.Item('1월');$sh.Activate();$sh.Range('B2').Value2='휴일';$sh.Range('C2').Value2=8/24;$sh.Range('D2').Value2=18.5/24
+  Start-Sleep -Milliseconds 500
   $sh.Activate();Focus
   [System.Windows.Forms.SendKeys]::SendWait('^g');Start-Sleep -Milliseconds 300
   [System.Windows.Forms.SendKeys]::SendWait($case[0]+'{ENTER}');Start-Sleep -Milliseconds 500
@@ -70,11 +70,14 @@ try{
   for($i=0;$i -lt 20;$i++){Start-Sleep -Milliseconds 150;$actual=$sh.Range([string]$case[0]).Value2;if($null -ne $actual -and [Math]::Abs([double]$actual-$expected) -lt 1e-7){break}}
   Write-Host "DUTY_NEARBY C2=$($sh.Range('C2').Text) D2=$($sh.Range('D2').Text) C3=$($sh.Range('C3').Text) D3=$($sh.Range('D3').Text) C4=$($sh.Range('C4').Text) D4=$($sh.Range('D4').Text)"
   Write-Host "DUTY_KEYBOARD $($case[0]) expected=$expected actual=$actual text=$($sh.Range([string]$case[0]).Text)"
-  Check ($null -ne $actual -and [Math]::Abs([double]$actual-$expected) -lt 1e-7) "keyboard corrected time $($case[0]) expected=$expected actual=$actual" 
+  Check ($null -ne $actual -and [Math]::Abs([double]$actual-$expected) -lt 1e-7) "keyboard corrected time $($case[0]) expected=$expected actual=$actual"
+  Check ($sh.Range('F36').Value2 -eq 1) 'visible duty count'
+  # A new real Excel window avoids the automation SendKeys focus state after modal dismissal.
+  $wb.Close($false);$wb=$null;$xl.Quit();[void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl)
+  $xl=New-Object -ComObject Excel.Application;$xl.Visible=$true;$xl.DisplayAlerts=$false;$xl.AutomationSecurity=1
+  $wb=$xl.Workbooks.Open($Workbook,0,$true);$cfg=$wb.Worksheets.Item('설정');$ledger=$wb.Worksheets.Item('급량')
  }
- Check ($sh.Range('F36').Value2 -ge 1) 'visible duty count'
- Write-Host 'DUTY_WARNING_VISIBLE_PASS'
- $sh.Range('C2:D2').ClearContents()
+ Write-Host 'DUTY_WARNING_VISIBLE_PASS' 
  foreach($m in 1..12){
   $sh=$wb.Worksheets.Item("${m}월")
   $sh.Range('C2').Value2=8/24;$sh.Range('D2').Value2=18.5/24
