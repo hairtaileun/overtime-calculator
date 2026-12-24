@@ -6,8 +6,8 @@ from pathlib import Path
 
 P=Path("2027초과v3.3.xlsm")
 NS={"x":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-VBA_SHA="83c9d98f88c2024c28357c14e33b46605be1faeb8eeb84f1b52c5ebf92cc403a"
-EXPECTED_SHA="8692a7d2318e71c37ff770da9121dad62139cc94099df853d442e8a727447ca8"
+VBA_SHA="0fa57bc4552876c89204377770ec0f7ddc6136c93a1affa30a8478d0b047f60f"
+EXPECTED_SHA="cfcef441958f84a213f842525f59eaa5605d46879c5c13fbbc40ae05278ba8c1"
 def need(x,msg):
     if not x: raise AssertionError(msg)
     print("V33_AUDIT_PASS",msg)
@@ -113,11 +113,12 @@ def main():
             def v(a):return content(d.get(a),shared)
             def f(a):return formula(d.get(a))
             if i==1:
-                for a,e in {"B1":"2027","B2":"8","B3":"67","B6":"예","B7":"20","B8":"177","B9":"60","B10":"아니오","B11":"아니오","B12":"아니오","B13":"정상","B14":"정상","B15":"정상","B16":"2027"}.items():need(v(a)==e,a)
+                for a,e in {"B1":"2027","B2":"8","B3":"67","B6":"예","B7":"20","B8":"177","B9":"60","B10":"아니오","B11":"아니오","B12":"예","B13":"정상","B14":"정상","B15":"정상","B16":"2027"}.items():need(v(a)==e,a)
+                need(v("A12")==v("E13")=="현업 초근계산","field-mode-label")
                 need(abs(float(v("B4"))-4/24)<1e-9 and abs(float(v("B5"))-20/24)<1e-9,"recognition-hours")
                 need(all(centered(xf(d.get(f"B{r}"))) for r in range(1,17)),"settings-center")
                 need(xf(d.get("B8")).get("numFmtId")=="1","quarter-integer-display")
-                for col,expected in (("F",["2027","8","67","0.16666666666666666","0.833333333333333","예","20","177","60","아니오","아니오","아니오"]),("G",["2027","8","67","0.25","0.958333333333333","아니오","20","177","60","아니오","예","예"])):
+                for col,expected in (("F",["2027","8","67","0.16666666666666666","0.833333333333333","예","20","177","60","아니오","아니오","예"]),("G",["2027","8","67","0.25","0.958333333333333","아니오","20","177","60","아니오","예","아니오"])):
                     for j,e in enumerate(expected):
                         x=v(f"{col}{j+2}")
                         need(abs(float(x)-float(e))<1e-9 if j in (3,4) else x==e,f"preset-{col}-{j+2}")
@@ -150,6 +151,7 @@ def main():
                     need(all(not v(f"{c}{r}") for c in "CDIJK"),f"clean-{m}-{r}")
                     need(f(f"E{r}")==f'IF($B{r}="평일",TIME(1,0,0),0)',f"exclusion-{m}-{r}")
                     need(all(f(f"{c}{r}") for c in "FGH"),f"formula-{m}-{r}")
+                    need(f(f"F{r}").count('설정!$B$12="아니오"')==2 and '설정!$B$12="예"' not in f(f"F{r}"),f"field-mode-formula-{m}-{r}")
                     need(all("INDEX($A:$A,ROW())" in f(f"{c}{r}") and "INDEX($C:$C,ROW())" in f(f"{c}{r}") for c in "FGH"),f"fixed-daily-references-{m}-{r}")
                     if m==2 and r==30:need(v(f"B{r}")=="" and v(f"A{r}")=="","nonleap-empty");continue
                     dt=date(2027,m,r-1)
