@@ -50,7 +50,7 @@ try{
  Near $cfg.Range('B9').Value2 60 'quarter meal cap'
  Near $cfg.Range('B1').Value2 2027 'default year'
  Near $cfg.Range('B15').Value2 2027 'calendar year'
- Near $cfg.Range('B4').Value2 (6/24) 'start time'
+ Near $cfg.Range('B4').Value2 (4/24) 'start time'
  Near $cfg.Range('B5').Value2 (20/24) 'end time'
  Set-Value $cfg 'B5' (23/24);Set-Value $cfg 'B6' '아니오'
  $holidayDates=@('0101','0208','0209','0301','0503','0505','0513','0719','0816','0914','0915','0916','1004','1011','1227')

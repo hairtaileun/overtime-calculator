@@ -19,7 +19,7 @@
 | B1 | 기준년도 | 2027 | 2027 | 재생성할 연도 |
 | B2 | 일일상한(시간) | 8 | 8 | 하루 최대 인정 초근시간 |
 | B3 | 월상한(시간) | 67 | 67 | 한 달 최대 인정 초근시간 |
-| B4 | 시작시간 | 06:00 | 06:00 | 초근 인정 시작 시각 |
+| B4 | 시작시간 | 04:00 | 06:00 | 초근 인정 시작 시각 |
 | B5 | 종료시간 | 20:00 | 23:00 | 초근 인정 종료 시각 |
 | B6 | 휴일근무수당 | 예 | 아니오 | 휴일근무수당 지급 대상 여부 |
 | B7 | 월급량상한 | 20 | 20 | 한 달 최대 급량 개수 |
@@ -110,10 +110,11 @@
 
 ## 배포 및 변경 이력
 
-**SHA-256:** `aa6323741eba7a1335438c8f3382321c6f5ddc6b4cdb03b3c0cae2a644a477f0`
+**SHA-256:** `c352b9e104c201786197498ec4f29e763591eae31e2e71799f7fa7961111fa52`
 
-**파일 크기:** 229,774 bytes
+**파일 크기:** 229,777 bytes
 
+- [04:00 기본값 변경 실제 Excel 검증](https://github.com/hairtaileun/ai-host-orchestrator/actions/runs/51470313474)
 - [실제 Microsoft Excel 사용설명서 및 기존 기능 검증](https://github.com/hairtaileun/ai-host-orchestrator/actions/runs/51390551213)
 - [v3.3 상세 변경 및 검증 이력](docs/README-v33-changelog.md)
 - [v3.3 이전 개정 사항 및 v3.2 이하 상세 문서](docs/README-history.md)
