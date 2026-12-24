@@ -36,9 +36,9 @@ try{
    $spec["$m-$d"]=@{holiday=$holiday;a=$a;b=$b;e=$e}
   }
  }
- foreach($nonfield in '아니오','예'){foreach($endLimit in 1200,1380){foreach($cap in 4,8){foreach($duty in '아니오','예'){foreach($hourOn in '아니오','예'){foreach($mealOn in '아니오','예'){
+ foreach($field in '아니오','예'){foreach($endLimit in 1200,1380){foreach($cap in 4,8){foreach($duty in '아니오','예'){foreach($hourOn in '아니오','예'){foreach($mealOn in '아니오','예'){
   $scenarios++;$mealCap=if($cap -eq 4){25}else{20}
-  SetV $cfg 'B12' $nonfield;SetV $cfg 'B5' ($endLimit/1440);SetV $cfg 'B2' $cap;SetV $cfg 'B6' $duty;SetV $cfg 'B7' $mealCap;SetV $cfg 'B10' $mealOn;SetV $cfg 'B11' $hourOn
+  SetV $cfg 'B12' $field;SetV $cfg 'B5' ($endLimit/1440);SetV $cfg 'B2' $cap;SetV $cfg 'B6' $duty;SetV $cfg 'B7' $mealCap;SetV $cfg 'B10' $mealOn;SetV $cfg 'B11' $hourOn
   $xl.CalculateFullRebuild();$qh=0;$qm=0;$qEventH=0;$qEventM=0
   for($m=1;$m -le 12;$m++){
    $sh=$wb.Worksheets.Item($m.ToString()+'월');$last=LastRow $m;$sum=$last+1;$days=[DateTime]::DaysInMonth(2027,$m);$vals=$sh.Range('F2:H'+($days+1)).Value2
@@ -47,9 +47,9 @@ try{
     $x=$spec["$m-$d"];$a=$x.a;$b=$x.b;$e=$x.e;$f=0;$g=0;$h=0
     if($null -ne $a -and $null -ne $b){
      if($x.holiday){
-      if($duty -eq '아니오'){$net=[Math]::Max(0,[Math]::Min($b,$endLimit)-[Math]::Max($a,240)-$e);if($nonfield -ne '예' -or $net -ge 60){$f=[Math]::Min($cap*60,$net)}}
+      if($duty -eq '아니오'){$net=[Math]::Max(0,[Math]::Min($b,$endLimit)-[Math]::Max($a,240)-$e);if($field -eq '예' -or $net -ge 60){$f=[Math]::Min($cap*60,$net)}}
      }else{
-      if($nonfield -eq '예'){
+      if($field -eq '아니오'){
        $mor=[Math]::Max(0,[Math]::Min([Math]::Min($b,$endLimit),540)-[Math]::Max($a,240))
        $aft=[Math]::Max(0,[Math]::Min($b,$endLimit)-[Math]::Max([Math]::Max($a,240),1080))
        $gross=if($mor -ge 60){$mor+$aft}elseif($aft -ge 60){$aft}else{0}

@@ -24,7 +24,7 @@ function PastePreset($cfg,$col,$expected){
 try{
  $xl=New-Object -ComObject Excel.Application;$xl.Visible=$false;$xl.DisplayAlerts=$false;$sec=$xl.AutomationSecurity;$xl.AutomationSecurity=1
  $wb=$xl.Workbooks.Open($p,0,$true);$cfg=$wb.Worksheets.Item('설정');$s=$wb.Worksheets.Item('3월')
- $default=@(2027,8,67,(4/24),(20/24),'예',20,177,60,'아니오','아니오','아니오');$other=@(2027,8,67,(6/24),(23/24),'아니오',20,177,60,'아니오','예','예')
+ $default=@(2027,8,67,(4/24),(20/24),'예',20,177,60,'아니오','아니오','예');$other=@(2027,8,67,(6/24),(23/24),'아니오',20,177,60,'아니오','예','아니오')
  Preset $cfg 'F' $default;Preset $cfg 'G' $other
  foreach($sh in $wb.Worksheets){$sh.Activate();Check $xl.ActiveWindow.DisplayGridlines "$($sh.Name) gridlines";foreach($i in 5,6){Check ($sh.Range('A1').Borders.Item($i).LineStyle -eq -4142) "$($sh.Name) no diagonal $i"};Check (-not $xl.ActiveWindow.FreezePanes) "$($sh.Name) no freeze"}
  for($r=1;$r -le 16;$r++){Check ($cfg.Range('B'+$r).HorizontalAlignment -eq -4108) "setting centered $r"}
