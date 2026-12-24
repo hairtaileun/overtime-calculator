@@ -63,7 +63,7 @@ try{
  SetV $cfg 'B2' 8.5;Numeric $cfg 'B2' 8 'fractional daily cap rejected'
  SetV $cfg 'B3' (67/24);Numeric $cfg 'B3' 67 'Excel time serial cap rejected'
  SetV $cfg 'B8' 177.5;Numeric $cfg 'B8' 177 'fractional quarter cap rejected'
- SetV $cfg 'B4' (23.5/24);Numeric $cfg 'B4' (6/24) 'start after end rejected'
+ SetV $cfg 'B4' (23.5/24);Numeric $cfg 'B4' (4/24) 'start after end rejected'
  SetV $cfg 'B10' 'typo';OK ($cfg.Range('B10').Value2 -eq '아니오') 'invalid quarter switch rejected'
  SetV $s 'K2' 7000;OK (-not $s.Range('K2').Value2) 'orphan monthly amount rejected'
  SetV $s 'J2' 'unknown';OK (-not $s.Range('J2').Value2) 'unknown vendor rejected'

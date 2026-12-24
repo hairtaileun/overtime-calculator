@@ -7,7 +7,7 @@ from pathlib import Path
 P=Path("2027초과v3.3.xlsm")
 NS={"x":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 VBA_SHA="3eb08f3ee076ff1e28594bdeb2ede3a703262e1a07fc6448beffc7412880afbb"
-EXPECTED_SHA="aa6323741eba7a1335438c8f3382321c6f5ddc6b4cdb03b3c0cae2a644a477f0"
+EXPECTED_SHA="c352b9e104c201786197498ec4f29e763591eae31e2e71799f7fa7961111fa52"
 def need(x,msg):
     if not x: raise AssertionError(msg)
     print("V33_AUDIT_PASS",msg)
@@ -114,10 +114,10 @@ def main():
             def f(a):return formula(d.get(a))
             if i==1:
                 for a,e in {"B1":"2027","B2":"8","B3":"67","B6":"예","B7":"20","B8":"177","B9":"60","B10":"아니오","B11":"아니오","B12":"정상","B13":"정상","B14":"정상","B15":"2027"}.items():need(v(a)==e,a)
-                need(abs(float(v("B4"))-6/24)<1e-9 and abs(float(v("B5"))-20/24)<1e-9,"recognition-hours")
+                need(abs(float(v("B4"))-4/24)<1e-9 and abs(float(v("B5"))-20/24)<1e-9,"recognition-hours")
                 need(all(centered(xf(d.get(f"B{r}"))) for r in range(1,16)),"settings-center")
                 need(xf(d.get("B8")).get("numFmtId")=="1","quarter-integer-display")
-                for col,expected in (("F",["2027","8","67","0.25","0.833333333333333","예","20","177","60","아니오","아니오"]),("G",["2027","8","67","0.25","0.958333333333333","아니오","20","177","60","아니오","예"])):
+                for col,expected in (("F",["2027","8","67","0.16666666666666666","0.833333333333333","예","20","177","60","아니오","아니오"]),("G",["2027","8","67","0.25","0.958333333333333","아니오","20","177","60","아니오","예"])):
                     for j,e in enumerate(expected):
                         x=v(f"{col}{j+2}")
                         need(abs(float(x)-float(e))<1e-9 if j in (3,4) else x==e,f"preset-{col}-{j+2}")

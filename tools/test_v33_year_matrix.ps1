@@ -14,7 +14,7 @@ function LastRow([int]$m){if($m -eq 2){return 30};if($m -in 4,6,9,11){return 31}
 function MatrixAt($arr,[int]$r,[int]$c){return $arr.GetValue(($arr.GetLowerBound(0)+$r),($arr.GetLowerBound(1)+$c))}
 try{
  $xl=New-Object -ComObject Excel.Application;$xl.Visible=$false;$xl.DisplayAlerts=$false;$sec=$xl.AutomationSecurity;$xl.AutomationSecurity=1
- $wb=$xl.Workbooks.Open($path,0,$true);$cfg=$wb.Worksheets.Item('설정');$xl.EnableEvents=$false;$xl.Calculation=-4135
+ $wb=$xl.Workbooks.Open($path,0,$true);$cfg=$wb.Worksheets.Item('설정');$xl.EnableEvents=$false;$xl.Calculation=-4135;Near $cfg.Range('B4').Value2 (4/24) 'new default start'
  $spec=@{};$rng=[Random]::new(20271222)
  $holidayDates=@('0101','0208','0209','0301','0503','0505','0513','0719','0816','0914','0915','0916','1004','1011','1227')
  for($m=1;$m -le 12;$m++){
@@ -22,7 +22,7 @@ try{
   for($d=1;$d -le $days;$d++){
    $date=[DateTime]::new(2027,$m,$d)
    $holiday=($date.DayOfWeek -in 'Saturday','Sunday' -or $date.ToString('MMdd') -in $holidayDates)
-   $a=@(0,300,359,360,420,479,480,510,539,540,600,960,1080,1140,1200)[$rng.Next(15)]
+   $a=@(0,239,240,241,300,359,360,420,479,480,510,539,540,600,960,1080,1140,1200)[$rng.Next(18)]
    $b=@(0,60,600,1020,1080,1081,1140,1141,1200,1320,1380,1439)[$rng.Next(12)]
    if($b -le $a){$b=[Math]::Min(1439,$a+1+$rng.Next(1,1440-$a-1))}
    $e=if($holiday){@(0,0,30,60,90)[$rng.Next(5)]}else{@(0,30,60,60,90,120)[$rng.Next(6)]}
@@ -47,11 +47,11 @@ try{
     $x=$spec["$m-$d"];$a=$x.a;$b=$x.b;$e=$x.e;$f=0;$g=0;$h=0
     if($null -ne $a -and $null -ne $b){
      if($x.holiday){
-      if($duty -eq '아니오'){$f=[Math]::Min($cap*60,[Math]::Max(0,[Math]::Min($b,$endLimit)-[Math]::Max($a,360)-$e))}
+      if($duty -eq '아니오'){$f=[Math]::Min($cap*60,[Math]::Max(0,[Math]::Min($b,$endLimit)-[Math]::Max($a,240)-$e))}
      }else{
       $start=$a;$end=$b
       if($cap -eq 4){if($a -ge 480 -and $a -lt 540){$start=540};if($b -gt 1080 -and $b -lt 1141){$end=1080}}
-      $f=[Math]::Min($cap*60,[Math]::Max(0,[Math]::Min($end,$endLimit)-[Math]::Max($start,360)-540-$e))
+      $f=[Math]::Min($cap*60,[Math]::Max(0,[Math]::Min($end,$endLimit)-[Math]::Max($start,240)-540-$e))
      }
     }
     if($x.holiday){
