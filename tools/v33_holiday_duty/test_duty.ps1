@@ -6,8 +6,12 @@ function Check($ok,$label){if(-not $ok){throw "FAIL $label"};$script:checks++}
 function V($s,$a,$v){if($v -is [string]){$s.Range($a).Value2=[string]$v}else{$s.Range($a).Value2=[double]$v}}
 function N($s,$a,$v,$label){$x=$s.Range($a).Value2;Check (($x -is [double] -or $x -is [int]) -and [Math]::Abs($x-$v) -lt 1e-7) "$label $($s.Name)!$a actual=$x expected=$v"}
 function Pair($sh,$r,$a,$b){
- $arr=New-Object 'object[,]' 1,2;$arr[0,0]=$a;$arr[0,1]=$b
- $rg=$sh.Range("C${r}:D${r}");$rg.GetType().InvokeMember('Value2',[Reflection.BindingFlags]::SetProperty,$null,$rg,[object[]](,$arr))|Out-Null
+ $sh.Activate();$stage=$sh.Range('S100:T100');$stage.Clear()
+ foreach($i in 1,2){
+  $v=if($i -eq 1){$a}else{$b};$c=$stage.Cells.Item(1,$i)
+  if($v -is [string]){$c.NumberFormat='@';$c.Value2=[string]$v}else{$c.Value2=[double]$v}
+ }
+ $stage.Copy();$sh.Range("C${r}:D${r}").PasteSpecial(-4163);$xl.CutCopyMode=0;$stage.Clear()
 }
 try{
  $wb=$xl.Workbooks.Open($Workbook,0,$true);$cfg=$wb.Worksheets.Item('설정')
