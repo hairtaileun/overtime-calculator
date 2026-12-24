@@ -59,17 +59,24 @@ try{
  # Real keyboard entry: separate child detects and dismisses the actual warning window.
  $sh.Activate();$sh.Range('B2').Value2='휴일'
  foreach($case in @(@('C2','09:01',(9/24)),@('D2','17:59',(18/24)))){
-  $sh.Range($case[0]).Select()
+  Start-Sleep -Milliseconds 1000
+  $sh.Activate();$sh.Range([string]$case[0]).Select();Start-Sleep -Milliseconds 300
   $marker=Join-Path ([IO.Path]::GetTempPath()) ("v33-duty-"+[Guid]::NewGuid().ToString()+".txt")
   $pidExcel=[ExcelFocus]::Pid([IntPtr]([long]$xl.Hwnd))
   $child=Start-Process -FilePath (Get-Command pwsh).Source -ArgumentList @('-NoProfile','-File',('"' +(Join-Path $PSScriptRoot 'dismiss_warning.ps1')+'"'),'-Marker',('"'+$marker+'"'),'-ExcelPid',$pidExcel) -WindowStyle Hidden -PassThru
-  Key ($case[1]+'{ENTER}')
+  Focus
+  $selected=[string]$xl.ActiveCell.Address($false,$false)
+  Check ($selected -ceq $case[0]) "actual keyboard selection $selected expected $($case[0])"
+  Write-Host "DUTY_INPUT_TARGET $selected"
+  [System.Windows.Forms.SendKeys]::SendWait($case[1]+'{ENTER}')
+  Start-Sleep -Milliseconds 500
   if(-not $child.WaitForExit(30000)){throw 'warning dialog observer timeout'}
   Check ($child.ExitCode -eq 0 -and (Test-Path $marker)) 'visible warning appeared'
   $message=Get-Content -Raw -Encoding UTF8 $marker;Remove-Item $marker
   Check ($message -match '09:00~18:00' -and $message -match '지급 대상이 아닙니다') 'warning text'
   $expected=[double]$case[2];$actual=$null
   for($i=0;$i -lt 20;$i++){Start-Sleep -Milliseconds 150;$actual=$sh.Range([string]$case[0]).Value2;if($null -ne $actual -and [Math]::Abs([double]$actual-$expected) -lt 1e-7){break}}
+  Write-Host "DUTY_NEARBY C2=$($sh.Range('C2').Text) D2=$($sh.Range('D2').Text) C3=$($sh.Range('C3').Text) D3=$($sh.Range('D3').Text) C4=$($sh.Range('C4').Text) D4=$($sh.Range('D4').Text)"
   Write-Host "DUTY_KEYBOARD $($case[0]) expected=$expected actual=$actual text=$($sh.Range([string]$case[0]).Text)"
   Check ($null -ne $actual -and [Math]::Abs([double]$actual-$expected) -lt 1e-7) "keyboard corrected time $($case[0]) expected=$expected actual=$actual" 
  }
