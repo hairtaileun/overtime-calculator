@@ -59,7 +59,7 @@ try{
     }
     if($x.holiday){
      if($duty -eq '아니오' -and $null -ne $a -and $null -ne $b -and ([Math]::Min($b,$endLimit)-[Math]::Max($a,240)-$e) -ge 60){$g=1}
-     if($duty -eq '예' -and $null -ne $a){$rawDuty++}
+     if($duty -eq '예' -and $null -ne $a -and $null -ne $b -and $a -le 540 -and $b -ge 1080){$rawDuty++}
     }else{
      if($null -ne $a -and $a -le 480){$g=1}
      if($null -ne $b -and $b -ge 1140){$h=1}
