@@ -115,9 +115,9 @@ def main():
             if i==1:
                 for a,e in {"B1":"2027","B2":"8","B3":"67","B6":"예","B7":"20","B8":"177","B9":"60","B10":"아니오","B11":"아니오","B12":"아니오","B13":"정상","B14":"정상","B15":"정상","B16":"2027"}.items():need(v(a)==e,a)
                 need(abs(float(v("B4"))-4/24)<1e-9 and abs(float(v("B5"))-20/24)<1e-9,"recognition-hours")
-                need(all(centered(xf(d.get(f"B{r}"))) for r in range(1,16)),"settings-center")
+                need(all(centered(xf(d.get(f"B{r}"))) for r in range(1,17)),"settings-center")
                 need(xf(d.get("B8")).get("numFmtId")=="1","quarter-integer-display")
-                for col,expected in (("F",["2027","8","67","0.16666666666666666","0.833333333333333","예","20","177","60","아니오","아니오"]),("G",["2027","8","67","0.25","0.958333333333333","아니오","20","177","60","아니오","예"])):
+                for col,expected in (("F",["2027","8","67","0.16666666666666666","0.833333333333333","예","20","177","60","아니오","아니오","아니오"]),("G",["2027","8","67","0.25","0.958333333333333","아니오","20","177","60","아니오","예","예"])):
                     for j,e in enumerate(expected):
                         x=v(f"{col}{j+2}")
                         need(abs(float(x)-float(e))<1e-9 if j in (3,4) else x==e,f"preset-{col}-{j+2}")
@@ -157,7 +157,7 @@ def main():
                     holiday=dt.weekday()>=5 or dt.strftime("%m%d") in holidays
                     need(v(f"B{r}")==("휴일" if holiday else "평일"),f"calendar-{m}-{r}")
                     count+=holiday;days+=1
-                need("설정!$B$13" in f(f"H{last+1}") and "설정!$B$14" in f("M1"),f"independent-settings-{m}")
+                need("설정!$B$14" in f(f"H{last+1}") and "설정!$B$15" in f("M1"),f"independent-settings-{m}")
         need(days==365 and count==119,"calendar-365-days-119-holidays")
     print("V33_AUDIT_RESULT",hashlib.sha256(P.read_bytes()).hexdigest(),P.stat().st_size)
 if __name__=="__main__":main()
