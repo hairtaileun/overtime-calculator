@@ -68,7 +68,10 @@ try{
   Check ($child.ExitCode -eq 0 -and (Test-Path $marker)) 'visible warning appeared'
   $message=Get-Content -Raw -Encoding UTF8 $marker;Remove-Item $marker
   Check ($message -match '09:00~18:00' -and $message -match '지급 대상이 아닙니다') 'warning text'
-  Check ([Math]::Abs([double]$sh.Range($case[0]).Value2-$case[2]) -lt 1e-7) 'keyboard corrected time'
+  $expected=[double]$case[2];$actual=$null
+  for($i=0;$i -lt 20;$i++){Start-Sleep -Milliseconds 150;$actual=$sh.Range([string]$case[0]).Value2;if($null -ne $actual -and [Math]::Abs([double]$actual-$expected) -lt 1e-7){break}}
+  Write-Host "DUTY_KEYBOARD $($case[0]) expected=$expected actual=$actual text=$($sh.Range([string]$case[0]).Text)"
+  Check ($null -ne $actual -and [Math]::Abs([double]$actual-$expected) -lt 1e-7) "keyboard corrected time $($case[0]) expected=$expected actual=$actual" 
  }
  Check ($sh.Range('F36').Value2 -ge 1) 'visible duty count'
  Write-Host 'DUTY_WARNING_VISIBLE_PASS'
