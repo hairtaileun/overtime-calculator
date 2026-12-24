@@ -18,7 +18,7 @@ try {
   $i=$hits[0];if(([string]$module.Lines($i+1,1)).Trim() -cne $item.old_lines[1]){throw 'unexpected continuation'}
   $module.DeleteLines($i,2);$module.InsertLines($i,[string]$item.new_line)
  }
- $m=$wb.VBProject.VBComponents.Item('ThisWorkbook').CodeModule
+ $m=$wb.VBProject.VBComponents.Item($wb.CodeName).CodeModule
  $source=[string]$m.Lines(1,$m.CountOfLines)
  $anchor='        V33CaptureMonthInputs sh, hit'
  if(([regex]::Matches($source,[regex]::Escape($anchor))).Count -ne 1){throw 'unexpected event source'}
@@ -73,4 +73,4 @@ RejectMonth:
  $wb.Activate();$s.Activate();$s.Range('B1').Select();$xl.ActiveWindow.ScrollRow=1;$xl.ActiveWindow.ScrollColumn=1
  $wb.Save();$wb.Close($false);$wb=$null
  Write-Host "BUILT $((Get-FileHash -LiteralPath $Workbook).Hash)"
-}finally{if($probe){$probe.Close($false)};if($wb){$wb.Close($false)};$xl.Quit();[void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl)}
+}catch{Write-Host $_.InvocationInfo.PositionMessage;Write-Host $_.ScriptStackTrace;throw}finally{if($probe){$probe.Close($false)};if($wb){$wb.Close($false)};$xl.Quit();[void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl)}
