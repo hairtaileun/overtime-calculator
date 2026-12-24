@@ -32,11 +32,13 @@ try {
                             If Round(CDbl(c.Value2) * 1440, 0) > 540 Then
                                 c.Value2 = CDbl(TimeSerial(9, 0, 0))
                                 corrected = corrected + 1
+                                If corrected <= 6 Then correctedCells = correctedCells & " " & c.Address(False, False)
                             End If
                         Else
                             If Round(CDbl(c.Value2) * 1440, 0) < 1080 Then
                                 c.Value2 = CDbl(TimeSerial(18, 0, 0))
                                 corrected = corrected + 1
+                                If corrected <= 6 Then correctedCells = correctedCells & " " & c.Address(False, False)
                             End If
                         End If
                     End If
@@ -47,13 +49,13 @@ try {
  $source=$source.Replace($anchor,$block+"`r`n"+$anchor)
  $dim='Dim prior As Boolean, n As Long, msg As String, old As Variant, checked As Object, switchesChanged As Boolean'
  if(([regex]::Matches($source,[regex]::Escape($dim))).Count -ne 1){throw 'unexpected event declarations'}
- $source=$source.Replace($dim,$dim+', corrected As Long')
+ $source=$source.Replace($dim,$dim+', corrected As Long, correctedCells As String')
  $end="    Application.EnableEvents = prior`r`n    Exit Sub`r`nRejectMonth:"
  if(-not $source.Contains($end)){throw 'unexpected event end'}
  $warning=@'
     Application.EnableEvents = prior
     If corrected > 0 And Application.Visible Then
-        MsgBox "휴일근무수당은 09:00~18:00 전체 근무가 필요합니다. 해당 입력값을 09:00 또는 18:00으로 보정했습니다. 실제 근무가 부족한 날은 지급 대상이 아닙니다.", vbExclamation + vbOKOnly, "휴일근무시간 확인"
+        MsgBox "휴일근무수당은 09:00~18:00 전체 근무가 필요합니다. 해당 입력값을 09:00 또는 18:00으로 보정했습니다. 실제 근무가 부족한 날은 지급 대상이 아닙니다." & vbCrLf & "보정: " & sh.name & correctedCells & " (" & corrected & "개 셀)", vbExclamation + vbOKOnly, "휴일근무시간 확인"
     End If
     Exit Sub
 RejectMonth:

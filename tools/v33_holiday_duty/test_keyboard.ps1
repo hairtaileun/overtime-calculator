@@ -45,6 +45,35 @@ $wb=$null;$ext=$null
 try{
  Write-Host "Excel=$($xl.Version) interactive=$([Environment]::UserInteractive) session=$([Diagnostics.Process]::GetCurrentProcess().SessionId)"
  $wb=$xl.Workbooks.Open($Workbook,0,$true);$cfg=$wb.Worksheets.Item('설정');$ledger=$wb.Worksheets.Item('급량')
+ $sh=$wb.Worksheets.Item('1월')
+ # Real keyboard entry: separate child detects and dismisses the actual warning window.
+ $sh.Activate();$sh.Range('B2').Value2='휴일';$sh.Range('C2').Value2=8/24;$sh.Range('D2').Value2=18.5/24
+ foreach($case in @(@('C2','09:01',(9/24)),@('D2','17:59',(18/24)))){
+  Start-Sleep -Milliseconds 1000
+  $sh.Activate();$sh.Range([string]$case[0]).Select();Start-Sleep -Milliseconds 300
+  $marker=Join-Path ([IO.Path]::GetTempPath()) ("v33-duty-"+[Guid]::NewGuid().ToString()+".txt")
+  $pidExcel=[ExcelFocus]::Pid([IntPtr]([long]$xl.Hwnd))
+  $child=Start-Process -FilePath (Get-Command pwsh).Source -ArgumentList @('-NoProfile','-File',('"' +(Join-Path $PSScriptRoot 'dismiss_warning.ps1')+'"'),'-Marker',('"'+$marker+'"'),'-ExcelPid',$pidExcel) -WindowStyle Hidden -PassThru
+  Focus
+  $selected=[string]$xl.ActiveCell.Address($false,$false)
+  Check ($selected -ceq $case[0]) "actual keyboard selection $selected expected $($case[0])"
+  Write-Host "DUTY_INPUT_TARGET $selected"
+  [System.Windows.Forms.SendKeys]::SendWait($case[1]);Start-Sleep -Milliseconds 250;[System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+  Start-Sleep -Milliseconds 500
+  if(-not $child.WaitForExit(30000)){throw 'warning dialog observer timeout'}
+  Check ($child.ExitCode -eq 0 -and (Test-Path $marker)) 'visible warning appeared'
+  $message=Get-Content -Raw -Encoding UTF8 $marker;Remove-Item $marker
+  Write-Host ('DUTY_WARNING_TEXT '+($message -replace '[\r\n]+',' '));Check ($message -match [regex]::Escape($case[0])) 'warning identifies correct cell'
+  Check ($message -match '09:00~18:00' -and $message -match '지급 대상이 아닙니다') 'warning text'
+  $expected=[double]$case[2];$actual=$null
+  for($i=0;$i -lt 20;$i++){Start-Sleep -Milliseconds 150;$actual=$sh.Range([string]$case[0]).Value2;if($null -ne $actual -and [Math]::Abs([double]$actual-$expected) -lt 1e-7){break}}
+  Write-Host "DUTY_NEARBY C2=$($sh.Range('C2').Text) D2=$($sh.Range('D2').Text) C3=$($sh.Range('C3').Text) D3=$($sh.Range('D3').Text) C4=$($sh.Range('C4').Text) D4=$($sh.Range('D4').Text)"
+  Write-Host "DUTY_KEYBOARD $($case[0]) expected=$expected actual=$actual text=$($sh.Range([string]$case[0]).Text)"
+  Check ($null -ne $actual -and [Math]::Abs([double]$actual-$expected) -lt 1e-7) "keyboard corrected time $($case[0]) expected=$expected actual=$actual" 
+ }
+ Check ($sh.Range('F36').Value2 -ge 1) 'visible duty count'
+ Write-Host 'DUTY_WARNING_VISIBLE_PASS'
+ $sh.Range('C2:D2').ClearContents()
  foreach($m in 1..12){
   $sh=$wb.Worksheets.Item("${m}월")
   $sh.Range('C2').Value2=8/24;$sh.Range('D2').Value2=18.5/24
@@ -56,32 +85,6 @@ try{
  PasteRun $cfg.Range('F2:F13') @($cfg.Range('B1'),$cfg.Range('B1'),$cfg.Range('B1')) 'field-preset'
  Check ($cfg.Range('B12').Value2 -eq '예') 'field live mode'
  $sh=$wb.Worksheets.Item('1월')
- # Real keyboard entry: separate child detects and dismisses the actual warning window.
- $sh.Activate();$sh.Range('B2').Value2='휴일'
- foreach($case in @(@('C2','09:01',(9/24)),@('D2','17:59',(18/24)))){
-  Start-Sleep -Milliseconds 1000
-  $sh.Activate();$sh.Range([string]$case[0]).Select();Start-Sleep -Milliseconds 300
-  $marker=Join-Path ([IO.Path]::GetTempPath()) ("v33-duty-"+[Guid]::NewGuid().ToString()+".txt")
-  $pidExcel=[ExcelFocus]::Pid([IntPtr]([long]$xl.Hwnd))
-  $child=Start-Process -FilePath (Get-Command pwsh).Source -ArgumentList @('-NoProfile','-File',('"' +(Join-Path $PSScriptRoot 'dismiss_warning.ps1')+'"'),'-Marker',('"'+$marker+'"'),'-ExcelPid',$pidExcel) -WindowStyle Hidden -PassThru
-  Focus
-  $selected=[string]$xl.ActiveCell.Address($false,$false)
-  Check ($selected -ceq $case[0]) "actual keyboard selection $selected expected $($case[0])"
-  Write-Host "DUTY_INPUT_TARGET $selected"
-  [System.Windows.Forms.SendKeys]::SendWait($case[1]+'{ENTER}')
-  Start-Sleep -Milliseconds 500
-  if(-not $child.WaitForExit(30000)){throw 'warning dialog observer timeout'}
-  Check ($child.ExitCode -eq 0 -and (Test-Path $marker)) 'visible warning appeared'
-  $message=Get-Content -Raw -Encoding UTF8 $marker;Remove-Item $marker
-  Check ($message -match '09:00~18:00' -and $message -match '지급 대상이 아닙니다') 'warning text'
-  $expected=[double]$case[2];$actual=$null
-  for($i=0;$i -lt 20;$i++){Start-Sleep -Milliseconds 150;$actual=$sh.Range([string]$case[0]).Value2;if($null -ne $actual -and [Math]::Abs([double]$actual-$expected) -lt 1e-7){break}}
-  Write-Host "DUTY_NEARBY C2=$($sh.Range('C2').Text) D2=$($sh.Range('D2').Text) C3=$($sh.Range('C3').Text) D3=$($sh.Range('D3').Text) C4=$($sh.Range('C4').Text) D4=$($sh.Range('D4').Text)"
-  Write-Host "DUTY_KEYBOARD $($case[0]) expected=$expected actual=$actual text=$($sh.Range([string]$case[0]).Text)"
-  Check ($null -ne $actual -and [Math]::Abs([double]$actual-$expected) -lt 1e-7) "keyboard corrected time $($case[0]) expected=$expected actual=$actual" 
- }
- Check ($sh.Range('F36').Value2 -ge 1) 'visible duty count'
- Write-Host 'DUTY_WARNING_VISIBLE_PASS'
  $sh.Range('I2').Value2='memo'
  PasteRun $sh.Range('I2') @($sh.Range('I3'),$sh.Range('I4'),$sh.Range('I5')) 'memo'
  $sh.Range('J2').Value2=[string]$ledger.Range('A2').Value2;$sh.Range('K2').Value2=1000.0
