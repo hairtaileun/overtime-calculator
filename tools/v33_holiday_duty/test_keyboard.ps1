@@ -50,11 +50,12 @@ try{
  $sh.Activate();$sh.Range('B2').Value2='휴일';$sh.Range('C2').Value2=8/24;$sh.Range('D2').Value2=18.5/24
  foreach($case in @(@('C2','09:01',(9/24)),@('D2','17:59',(18/24)))){
   Start-Sleep -Milliseconds 1000
-  $sh.Activate();$sh.Range([string]$case[0]).Select();Start-Sleep -Milliseconds 300
+  $sh.Activate();Focus
+  [System.Windows.Forms.SendKeys]::SendWait('^g');Start-Sleep -Milliseconds 300
+  [System.Windows.Forms.SendKeys]::SendWait($case[0]+'{ENTER}');Start-Sleep -Milliseconds 500
   $marker=Join-Path ([IO.Path]::GetTempPath()) ("v33-duty-"+[Guid]::NewGuid().ToString()+".txt")
   $pidExcel=[ExcelFocus]::Pid([IntPtr]([long]$xl.Hwnd))
   $child=Start-Process -FilePath (Get-Command pwsh).Source -ArgumentList @('-NoProfile','-File',('"' +(Join-Path $PSScriptRoot 'dismiss_warning.ps1')+'"'),'-Marker',('"'+$marker+'"'),'-ExcelPid',$pidExcel) -WindowStyle Hidden -PassThru
-  Focus
   $selected=[string]$xl.ActiveCell.Address($false,$false)
   Check ($selected -ceq $case[0]) "actual keyboard selection $selected expected $($case[0])"
   Write-Host "DUTY_INPUT_TARGET $selected"
