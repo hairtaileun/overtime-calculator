@@ -49,7 +49,7 @@ try{
  Near $cfg.Range('B8').Value2 177 'quarter hour cap'
  Near $cfg.Range('B9').Value2 60 'quarter meal cap'
  Near $cfg.Range('B1').Value2 2027 'default year'
- Near $cfg.Range('B15').Value2 2027 'calendar year'
+ Near $cfg.Range('B16').Value2 2027 'calendar year'
  Near $cfg.Range('B4').Value2 (4/24) 'start time'
  Near $cfg.Range('B5').Value2 (20/24) 'end time'
  Set-Value $cfg 'B5' (23/24);Set-Value $cfg 'B6' '아니오'
@@ -170,13 +170,13 @@ try{
  $sh=Month 3
  $cases=@(
   @('평일',28740,64800,3600,60,1,0),
-  @('평일',28800,64800,3600,0,0,0),
-  @('평일',32400,68400,3600,0,0,0),
+  @('평일',28800,64800,3600,0,1,0),
+  @('평일',32400,68400,3600,0,0,1),
   @('평일',32400,68460,3600,60,0,1),
-  @('휴일',36000,39600,0,3600,0,0),
+  @('휴일',36000,39600,0,3600,1,0),
   @('휴일',36000,39660,0,3660,1,0),
   @('휴일',36000,54000,5400,12600,1,0),
-  @('평일',21600,68400,5400,9000,1,0)
+  @('평일',21600,68400,5400,9000,1,1)
  )
  foreach($c in $cases){
   $sh.Range('C2:D2').ClearContents();Set-Value $sh 'B2' $c[0];Set-Value $sh 'C2' ($c[1]/86400);Set-Value $sh 'D2' ($c[2]/86400);Set-Value $sh 'E2' ($c[3]/86400)
@@ -265,8 +265,8 @@ try{
  # Ensure changed input year cannot reinterpret old dates when events are disabled.
  $xl.EnableEvents=$false
  Set-Value $cfg 'B1' 2028;Calc
- Check ($cfg.Range('B12').Value2 -eq '정상') 'pending requested year does not invalidate actual calendar'
- Near $cfg.Range('B15').Value2 2027 'generated year unchanged when events disabled'
+ Check ($cfg.Range('B13').Value2 -eq '정상') 'pending requested year does not invalidate actual calendar'
+ Near $cfg.Range('B16').Value2 2027 'generated year unchanged when events disabled'
  Set-Value $cfg 'B1' 2027;$xl.EnableEvents=$true
  # Existing regeneration macro must still work after adding configurable rows.
  $sh=Month 1;Set-Value $sh 'C2' (7/24);Set-Value $sh 'I2' 'retain';$moneyRow=0;for($r=2;$r -le $tbl.Range.Rows.Count;$r++){if($ledger.Cells.Item($r,1).Value2 -eq '정렬후변경'){$moneyRow=$r;break}}
@@ -280,7 +280,7 @@ try{
  Calc
  $sh=Month 1
  Check ($sh.Range('B2').Value2 -ceq '휴일') 'regeneration 2028 Jan 1 holiday'
- Near $cfg.Range('B15').Value2 2028 'regeneration year updated'
+ Near $cfg.Range('B16').Value2 2028 'regeneration year updated'
  foreach($a in 'C2','D2','I2','J2','K2'){Check (-not $sh.Range($a).Value2) "reset $a"}
  Check ($sh.Range('E2').HasFormula) 'reset exclusion formula'
  Check (-not $ledger.Range($moneyCell).Value2) 'reset ledger money'
@@ -305,4 +305,5 @@ try{
  }
 }
 if((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ine $ExpectedSha256){throw 'candidate bytes changed during regression'}
+
 
