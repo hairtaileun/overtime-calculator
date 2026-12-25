@@ -113,8 +113,8 @@
 ## 배포 및 변경 이력
 
 - **현재 공식 배포본 (`2027초과v3.4.xlsm`):**
-  - **SHA-256:** `4856ba8f02db9492be134528d5eda407bcebd1b98ba695e95c680ca8ac79d122`
-  - **파일 크기:** `336,204 bytes`
+  - **SHA-256:** `7f068e9fe481b36155a79450df537a20aecdba3c0efc264bf7e8c12414c6d145`
+  - **파일 크기:** `337,536 bytes`
   - **v3.3 대비 주요 개선:** 숫자 단축 시각 입력(`C`·`D`·`E`·`설정!B4:B5,B13:B14`), `E`열 `추가제외` 분리(평일 1시간 공제 수식 내장·`Delete` 가능), 급량 기준시각 설정화(`B13:B14`) + `I`열 `급량조정` 드롭다운, 인사랑 `초과근무목록` 자동 가져오기(상태 필터·정규근무 보호 클램핑·비현업 제외분 환산·전체 1:1 스크롤 미리보기)
   - [v3.4 1~4순위 구현 (PR #32)](https://github.com/hairtaileun/overtime-calculator/pull/32) · [전수점검 결함·설명서·UX 보완 (PR #33)](https://github.com/hairtaileun/overtime-calculator/pull/33)
 

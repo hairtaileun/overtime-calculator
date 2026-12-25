@@ -94,6 +94,13 @@ try {
   $sh.Range("E2:E$last").ClearContents()|Out-Null
   $sh.Range("I2:I$last").ClearContents()|Out-Null
 
+  # Reset stray styles/fills inherited from column H on rows below data (e.g. H33:H35 좋음/보통 -> I33:I35)
+  $iTail=$sh.Range("I$($last+1):I55")
+  $iTail.ClearFormats()|Out-Null
+  $iTail.Style='Normal'
+  $iTail.Interior.Pattern=-4142
+  $iTail.Borders.LineStyle=-4142
+
   # Style I2:I{activeLast} cleanly matching V33MonthPresentation
   $irg=$sh.Range("I2:I$activeLast")
   $irg.Font.Name='맑은 고딕';$irg.Font.Size=11;$irg.Font.Bold=$false;$irg.Font.Italic=$false
@@ -1084,18 +1091,18 @@ End Sub
  # ============================================================================
  # 9. Update in-workbook manual (H4:K13 + E16:K59) for all 4 improvements
  # ============================================================================
- # Align '처음 사용하기' bottom box H10:K15 flush with E15:G15 preset table
+ # Align '처음 사용하기' bottom box H10:K15 flush with E15:G15 preset table (left divider only, matching H2:K9)
  $s.Range('H10:K13').UnMerge()
  $s.Range('H10:K15').Merge()
- $s.Range('H10:K15').Borders.Item(9).LineStyle=1;$s.Range('H10:K15').Borders.Item(9).Weight=2;$s.Range('H10:K15').Borders.Item(9).Color=0xE3DCD7
+ $s.Range('H10:K15').Borders.Item(9).LineStyle=-4142
+ $s.Range('H10:K15').Borders.Item(10).LineStyle=-4142
  $s.Range('H10:K15').Borders.Item(7).LineStyle=1;$s.Range('H10:K15').Borders.Item(7).Weight=2;$s.Range('H10:K15').Borders.Item(7).Color=0xE3DCD7
- $s.Range('H10:K15').Borders.Item(10).LineStyle=1;$s.Range('H10:K15').Borders.Item(10).Weight=2;$s.Range('H10:K15').Borders.Item(10).Color=0xE3DCD7
 
  # Create section 8 (인사랑 가져오기) cleanly at E58:K59 by copying styles from E55:K56
  $s.Range('E55:K55').Copy()|Out-Null;$s.Range('E58:K58').PasteSpecial(-4122)|Out-Null
  $s.Range('E56:K56').Copy()|Out-Null;$s.Range('E59:K59').PasteSpecial(-4122)|Out-Null
  $xl.GetType().InvokeMember('CutCopyMode','SetProperty',$null,$xl,@($false))|Out-Null
- $s.Rows.Item(58).RowHeight=22.5
+ $s.Rows.Item(58).RowHeight=23
  $s.Rows.Item(59).RowHeight=42
 
  $guideUpdates=@(
