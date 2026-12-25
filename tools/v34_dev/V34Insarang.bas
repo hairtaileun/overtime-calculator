@@ -1075,8 +1075,14 @@ Private Function V34ImportInsarangArray( _
             If changed Then modCount = modCount + 1 Else sameCount = sameCount + 1
         End If
 
+        Dim curI As String
         If syncHolidays And curB <> newB Then
             sh.Cells(targetRow, 2).Value2 = newB
+            If newB = "휴일" Then
+                curI = V34Str(sh.Cells(targetRow, 9).Value2)
+                If curI = "오전제외" Or curI = "오후제외" Then sh.Cells(targetRow, 9).ClearContents
+            End If
+            V34ApplyMealOverrideDVRow sh, targetRow
             holSyncedCount = holSyncedCount + 1
         End If
 
