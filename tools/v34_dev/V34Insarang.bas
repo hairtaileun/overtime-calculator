@@ -439,7 +439,7 @@ Private Sub V34ScanYearsAndConflict( _
             lastRow = V33FixedLast(m)
             targetRow = d + 1
             If targetRow >= 2 And targetRow <= lastRow Then
-                If Not IsEmpty(sh.Cells(targetRow, 3).Value2) Or Not IsEmpty(sh.Cells(targetRow, 4).Value2) Or Not IsEmpty(sh.Cells(targetRow, 5).Value2) Then
+                If Not IsEmpty(sh.Cells(targetRow, 3).Value2) Or Not IsEmpty(sh.Cells(targetRow, 4).Value2) Then
                     outHasExisting = True
                 End If
             End If
@@ -534,6 +534,34 @@ Private Function V34ConvertExtraExclMin(ByVal rawExclMin As Long, ByVal isHol As
     Else
         If rawExclMin > 0 Then V34ConvertExtraExclMin = rawExclMin Else V34ConvertExtraExclMin = 0
     End If
+End Function
+
+Private Function V34ApplyClamping( _
+    ByVal actIn As Double, ByVal actOut As Double, _
+    ByVal reqIn As Double, ByVal reqOut As Double, _
+    ByVal isHol As Boolean, ByVal holidayDutyOn As Boolean, _
+    ByVal clampToRequest As Boolean, _
+    ByRef outIn As Double, ByRef outOut As Double, ByRef outClamped As Boolean _
+) As Boolean
+    Dim effReqIn As Double, effReqOut As Double
+    Dim t0900 As Double, t1800 As Double
+    outIn = actIn: outOut = actOut: outClamped = False
+    If clampToRequest And Not (isHol And holidayDutyOn) And reqIn >= 0 And reqOut >= 0 And reqOut > reqIn Then
+        effReqIn = reqIn
+        effReqOut = reqOut
+        ' 평일은 정규근무(09:00~18:00)를 침범하지 않도록 오전/오후만 신청 건 보호
+        If Not isHol Then
+            t0900 = CDbl(TimeSerial(9, 0, 0))
+            t1800 = CDbl(TimeSerial(18, 0, 0))
+            If actIn <= t0900 + 0.0000001 And effReqIn > t0900 Then effReqIn = t0900
+            If actOut >= t1800 - 0.0000001 And effReqOut < t1800 Then effReqOut = t1800
+        End If
+        If effReqIn > outIn Then outIn = effReqIn
+        If effReqOut < outOut Then outOut = effReqOut
+        If outOut <= outIn Then Exit Function
+        If Abs(outIn - actIn) > 0.0000001 Or Abs(outOut - actOut) > 0.0000001 Then outClamped = True
+    End If
+    V34ApplyClamping = True
 End Function
 
 Private Function V34FmtTimeOrBlank(ByVal v As Variant) As String
@@ -738,6 +766,7 @@ Private Function V34BuildPreviewFromArray( _
     Dim curC As Variant, curD As Variant, curE As Variant, curB As String, newB As String
     Dim hasRowData As Boolean, changed As Boolean
     Dim newCount As Long, modCount As Long, sameCount As Long, afterEndCount As Long
+    Dim incHolCount As Long, incHolDates As String
     Dim modLines As String, newLines As String, lineTxt As String, tagTxt As String
     Dim monthsTouched As Object, monthNames As String, missingRange As String, header As String
 
@@ -777,14 +806,17 @@ Private Function V34BuildPreviewFromArray( _
         If targetRow < 2 Or targetRow > lastRow Then GoTo NextPrev
         If IsEmpty(sh.Cells(targetRow, 1).Value2) Then GoTo NextPrev
 
-        finalIn = actIn: finalOut = actOut: clamped = False
-        If clampToRequest And Not (isHol And holidayDutyOn) And reqIn >= 0 And reqOut >= 0 And reqOut > reqIn Then
-            If reqIn > finalIn Then finalIn = reqIn
-            If reqOut < finalOut Then finalOut = reqOut
-            If finalOut <= finalIn Then GoTo NextPrev
-            If Abs(finalIn - actIn) > 0.0000001 Or Abs(finalOut - actOut) > 0.0000001 Then clamped = True
-        End If
+        If Not V34ApplyClamping(actIn, actOut, reqIn, reqOut, isHol, holidayDutyOn, clampToRequest, finalIn, finalOut, clamped) Then GoTo NextPrev
         If Not isHol And finalOut > endLimit + 0.0000001 Then afterEndCount = afterEndCount + 1
+        If isHol And holidayDutyOn Then
+            If Round(finalIn * 1440, 0) > 540 Or Round(finalOut * 1440, 0) < 1080 Then
+                incHolCount = incHolCount + 1
+                If incHolCount <= 5 Then
+                    If Len(incHolDates) > 0 Then incHolDates = incHolDates & ", "
+                    incHolDates = incHolDates & CStr(m) & "/" & CStr(d)
+                End If
+            End If
+        End If
 
         curB = V34Str(sh.Cells(targetRow, 2).Value2)
         curC = sh.Cells(targetRow, 3).Value2
@@ -792,7 +824,7 @@ Private Function V34BuildPreviewFromArray( _
         curE = sh.Cells(targetRow, 5).Value2
         newB = IIf(syncHolidays, IIf(isHol, "휴일", "평일"), curB)
 
-        hasRowData = (Not IsEmpty(curC)) Or (Not IsEmpty(curD)) Or (Not IsEmpty(curE))
+        hasRowData = (Not IsEmpty(curC)) Or (Not IsEmpty(curD))
         If hasRowData Then outHasExisting = True
 
         tagTxt = ""
@@ -849,6 +881,9 @@ NextPrev:
     If afterEndCount > 0 Then
         header = header & vbCrLf & "- 참고: 설정 종료시각(" & Format$(endLimit, "hh:mm") & ") 이후 퇴근 " & CStr(afterEndCount) & "건"
     End If
+    If incHolCount > 0 Then
+        header = header & vbCrLf & "- 참고: 휴일근무(09:00~18:00) 미충족으로 휴근 제외 " & CStr(incHolCount) & "건 (" & incHolDates & IIf(incHolCount > 5, " 외", "") & ")"
+    End If
     If Len(missingRange) > 0 Then
         header = header & vbCrLf & "※ 확인 필요(불러온 기간 내 엑셀에만 출퇴근 존재): " & missingRange & " (자동 삭제 안 함)"
     End If
@@ -879,8 +914,9 @@ Private Function V34ImportInsarangArray( _
     Dim skippedLeap As Long, skippedExisting As Long, skippedClamped As Long
     Dim weekdayCount As Long, holidayCount As Long, exclCount As Long
     Dim newCount As Long, modCount As Long, sameCount As Long
-    Dim clampedCount As Long, clampedDates As String
+    Dim clampedCount As Long, clampedDates As String, clamped As Boolean
     Dim afterEndCount As Long, holSyncedCount As Long
+    Dim incHolCount As Long, incHolDates As String
     Dim genYear As Long, cfg As Worksheet, holidayDutyOn As Boolean, endLimit As Double, cfgField As Boolean
     Dim monthsTouched As Object, mKey As Variant, m As Long
     Dim snapshots(1 To 12) As Variant, endRows(1 To 12) As Long, sh As Worksheet
@@ -964,28 +1000,22 @@ Private Function V34ImportInsarangArray( _
         curC = sh.Cells(targetRow, 3).Value2
         curD = sh.Cells(targetRow, 4).Value2
         curE = sh.Cells(targetRow, 5).Value2
-        hasRowData = (Not IsEmpty(curC)) Or (Not IsEmpty(curD)) Or (Not IsEmpty(curE))
+        hasRowData = (Not IsEmpty(curC)) Or (Not IsEmpty(curD))
 
         If LCase$(overwriteMode) = "fill" And hasRowData Then
             skippedExisting = skippedExisting + 1
             GoTo NextRec
         End If
 
-        finalIn = actIn
-        finalOut = actOut
-        If clampToRequest And Not (isHol And holidayDutyOn) And reqIn >= 0 And reqOut >= 0 And reqOut > reqIn Then
-            If reqIn > finalIn Then finalIn = reqIn
-            If reqOut < finalOut Then finalOut = reqOut
-            If finalOut <= finalIn Then
-                skippedClamped = skippedClamped + 1
-                GoTo NextRec
-            End If
-            If Abs(finalIn - actIn) > 0.0000001 Or Abs(finalOut - actOut) > 0.0000001 Then
-                clampedCount = clampedCount + 1
-                If clampedCount <= 5 Then
-                    If Len(clampedDates) > 0 Then clampedDates = clampedDates & ", "
-                    clampedDates = clampedDates & CStr(m) & "/" & CStr(d)
-                End If
+        If Not V34ApplyClamping(actIn, actOut, reqIn, reqOut, isHol, holidayDutyOn, clampToRequest, finalIn, finalOut, clamped) Then
+            skippedClamped = skippedClamped + 1
+            GoTo NextRec
+        End If
+        If clamped Then
+            clampedCount = clampedCount + 1
+            If clampedCount <= 5 Then
+                If Len(clampedDates) > 0 Then clampedDates = clampedDates & ", "
+                clampedDates = clampedDates & CStr(m) & "/" & CStr(d)
             End If
         End If
 
@@ -1014,6 +1044,15 @@ Private Function V34ImportInsarangArray( _
 
         If isHol Then
             holidayCount = holidayCount + 1
+            If holidayDutyOn Then
+                If Round(finalIn * 1440, 0) > 540 Or Round(finalOut * 1440, 0) < 1080 Then
+                    incHolCount = incHolCount + 1
+                    If incHolCount <= 5 Then
+                        If Len(incHolDates) > 0 Then incHolDates = incHolDates & ", "
+                        incHolDates = incHolDates & CStr(m) & "/" & CStr(d)
+                    End If
+                End If
+            End If
         Else
             weekdayCount = weekdayCount + 1
             If finalOut > endLimit + 0.0000001 Then afterEndCount = afterEndCount + 1
@@ -1051,6 +1090,9 @@ NextRec:
     End If
     If afterEndCount > 0 Then
         summary = summary & vbCrLf & "- 참고: 설정 종료시각(" & Format$(endLimit, "hh:mm") & ") 이후 퇴근 " & CStr(afterEndCount) & "건"
+    End If
+    If incHolCount > 0 Then
+        summary = summary & vbCrLf & "- 참고: 휴일근무(09:00~18:00) 미충족으로 휴근 제외 " & CStr(incHolCount) & "건 (" & incHolDates & IIf(incHolCount > 5, " 외", "") & ")"
     End If
     If Len(missingRange) > 0 Then
         summary = summary & vbCrLf & "※ 확인 필요(불러온 기간 내 엑셀에만 출퇴근 존재): " & missingRange
