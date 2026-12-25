@@ -161,40 +161,41 @@ try {
  $mSrc=Replace-Exact $mSrc 'ThisWorkbook.Worksheets(CStr(m) & "월").Range("A1:M" & (endRows(m) + 4)).Formula2 = snapshots(m)' 'ThisWorkbook.Worksheets(CStr(m) & "월").Range("A1:N" & (endRows(m) + 4)).Formula2 = snapshots(m)' 'Module1 rollback snap'
  $mSrc=Replace-Exact $mSrc '    sh.Range("E2:E" & lastRow).Formula2R1C1 = "=IF(RC2=""평일"",TIME(1,0,0),0)"' "    sh.Range(""E2:E"" & lastRow).ClearContents`r`n    sh.Range(""I2:I"" & lastRow).ClearContents" 'Module1 E/I clear'
 
- # Shift settings status refs & L1:M16 -> M1:N16 inside Module1 (order matters: 15->17, 14->16, 13->15; M->N before L->M!)
- $mSrc=$mSrc.Replace('설정!$B$15','설정!$B$17').Replace('설정!$B$14','설정!$B$16').Replace('설정!$B$13','설정!$B$15')
- for($k=16;$k -ge 1;$k--){$mSrc=$mSrc.Replace("sh.Range(""M$k"")","sh.Range(""N$k"")")}
- for($k=16;$k -ge 1;$k--){$mSrc=$mSrc.Replace("sh.Range(""L$k"")","sh.Range(""M$k"")")}
- $mSrc=$mSrc.Replace('$M$1','$N$1').Replace('$M$2','$N$2').Replace(',M1)',',N1)')
-
+ # Rebuild entire Select Case m block inside V33RestoreMonth directly from live sheets (100% formula parity!)
  $mod.DeleteLines(1,$mod.CountOfLines);$mod.AddFromString($mSrc)
- foreach($m in 1..12){
-  $last=if($m -eq 2){30}elseif($m -in 4,6,9,11){31}else{32}
-  $dutyAddr="F$($last+4)"
-  $caseLine=@(1..$mod.CountOfLines|Where-Object{([string]$mod.Lines($_,1)).Trim() -ceq "Case $m"})
-  if($caseLine.Count -ne 1){throw "unexpected Case $m"}
-  $start=$caseLine[0]+1;$end=$mod.CountOfLines
-  for($i=$start;$i -le $mod.CountOfLines;$i++){
-   $t=([string]$mod.Lines($i,1)).Trim()
-   if($t -like 'Case *' -or $t -eq 'End Select'){$end=$i-1;break}
-  }
-  $fStart=$null;$fEnd=$null;$dLine=$null
-  for($i=$start;$i -le $end;$i++){
-   $t=([string]$mod.Lines($i,1)).Trim()
-   if($null -eq $fStart -and $t -like 'sh.Range("F2:F" & lastRow).Formula2 = *'){$fStart=$i}
-   if($null -ne $fStart -and $null -eq $fEnd -and $t -like 'V33EnsureFormula *'){$fEnd=$i-1}
-   if($t -like "V33EnsureFormula sh.Range(""$dutyAddr""), *"){$dLine=$i}
-  }
-  if($null -eq $fStart -or $null -eq $fEnd -or $null -eq $dLine){throw "missing anchors in Case $m"}
-  $newDutyCode="            V33EnsureFormula sh.Range(""$dutyAddr""), " + (Vba-String-Expr (Build-Duty-Formula $m) 180)
-  $mod.DeleteLines($dLine,1);$mod.InsertLines($dLine,$newDutyCode)
-  $newFGH=@(
-   ('            sh.Range("F2:F" & lastRow).Formula2 = ' + (Vba-String-Expr (Build-F-Formula $m) 180))
-   ('            sh.Range("G2:G" & lastRow).Formula2 = ' + (Vba-String-Expr (Build-G-Formula $m) 180))
-   ('            sh.Range("H2:H" & lastRow).Formula2 = ' + (Vba-String-Expr (Build-H-Formula $m) 180))
-  ) -join "`r`n"
-  $mod.DeleteLines($fStart,($fEnd-$fStart+1));$mod.InsertLines($fStart,$newFGH)
+ $selStart=$null;$selEnd=$null
+ $vrLine=@(1..$mod.CountOfLines|Where-Object{([string]$mod.Lines($_,1)).Trim() -like 'Public Sub V33RestoreMonth*'})
+ if($vrLine.Count -ne 1){throw 'unexpected V33RestoreMonth anchor'}
+ for($i=$vrLine[0];$i -le $mod.CountOfLines;$i++){
+  $t=([string]$mod.Lines($i,1)).Trim()
+  if($null -eq $selStart -and $t -ceq 'Select Case m'){$selStart=$i}
+  if($null -ne $selStart -and $t -ceq 'End Select'){$selEnd=$i;break}
  }
+ if($null -eq $selStart -or $null -eq $selEnd){throw 'missing Select Case m in V33RestoreMonth'}
+ $caseLines=New-Object System.Collections.Generic.List[string]
+ $caseLines.Add('    Select Case m')
+ foreach($m in 1..12){
+  $sh=$wb.Worksheets.Item("${m}월")
+  $last=if($m -eq 2){30}elseif($m -in 4,6,9,11){31}else{32}
+  $caseLines.Add("        Case $m")
+  $caseLines.Add('            sh.Range("F2:F" & lastRow).Formula2 = ' + (Vba-String-Expr ([string]$sh.Range('F2').Formula2) 180))
+  $caseLines.Add('            sh.Range("G2:G" & lastRow).Formula2 = ' + (Vba-String-Expr ([string]$sh.Range('G2').Formula2) 180))
+  $caseLines.Add('            sh.Range("H2:H" & lastRow).Formula2 = ' + (Vba-String-Expr ([string]$sh.Range('H2').Formula2) 180))
+  $addrs=New-Object System.Collections.Generic.List[string]
+  if($m % 3 -eq 0){for($r=1;$r -le 16;$r++){$addrs.Add("M$r");$addrs.Add("N$r")}}
+  else{$addrs.Add('N1');$addrs.Add('N2')}
+  $addrs.Add("F$($last+1)");$addrs.Add("H$($last+1)")
+  $addrs.Add("F$($last+2)");$addrs.Add("H$($last+2)")
+  $addrs.Add("F$($last+3)");$addrs.Add("H$($last+3)")
+  $addrs.Add("E$($last+4)");$addrs.Add("F$($last+4)");$addrs.Add("H$($last+4)")
+  foreach($addr in $addrs){
+   $f=[string]$sh.Range($addr).Formula2
+   $caseLines.Add("            V33EnsureFormula sh.Range(""$addr""), " + (Vba-String-Expr $f 180))
+  }
+ }
+ $caseLines.Add('    End Select')
+ $mod.DeleteLines($selStart,($selEnd-$selStart+1))
+ $mod.InsertLines($selStart,($caseLines -join "`r`n"))
 
  # ============================================================================
  # 5. Update V33Hardening (shorthand DVs, I 급량조정, shifted J..L, B13:B14)

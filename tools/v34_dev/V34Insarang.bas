@@ -139,6 +139,16 @@ Failed:
     MsgBox "인사랑 가져오기 중 오류가 발생했습니다: " & Err.Description, vbCritical, "인사랑 가져오기 오류"
 End Sub
 
+Public Function V34SelfTestPreviewForm() As Boolean
+    Dim dlg As V34ImportPreviewForm
+    Set dlg = New V34ImportPreviewForm
+    Load dlg
+    dlg.txtPreview.Text = "미리보기 로드 테스트"
+    V34SelfTestPreviewForm = (dlg.UserChoice = "cancel" And dlg.txtPreview.Text = "미리보기 로드 테스트" And dlg.txtPreview.ScrollBars = 2)
+    Unload dlg
+    Set dlg = Nothing
+End Function
+
 Public Function V34PreviewInsarangCore( _
     ByVal filePath As String, _
     Optional ByVal employeeKey As String = "", _

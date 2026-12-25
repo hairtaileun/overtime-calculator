@@ -20,6 +20,7 @@ try{
  Check ([string]$cfg.Range('B15').Value2 -ceq '정상' -and [string]$cfg.Range('B16').Value2 -ceq '정상' -and [string]$cfg.Range('B17').Value2 -ceq '정상') '설정 B15:B17 정상'
  Check ($cfg.Range('B18').Value2 -eq 2027) '설정 B18=2027'
  Check ($null -ne $cfg.Shapes.Item('btnRegenerate') -and $null -ne $cfg.Shapes.Item('btnImportInsarang')) 'both buttons exist'
+ Check ($xl.Run("'$($wb.Name)'!V34SelfTestPreviewForm")) 'V34ImportPreviewForm loads, initializes, scrolls, unloads cleanly'
  foreach($m in 1..12){
   $sh=$wb.Worksheets.Item("${m}월");$last=if($m -eq 2){30}elseif($m -in 4,6,9,11){31}else{32}
   Check ([string]$sh.Range('E1').Value2 -ceq '추가제외') "${m}월 E1=추가제외"
@@ -229,8 +230,19 @@ try{
  Near $m8.Range('C19').Value2 (8.5/24) 'insarang fill mode kept existing 8/18'
  Check ($sumFill.Contains('기존기록 유지 18건')) "insarang fill skipped 18 existing ($sumFill)"
 
- # 6. Regeneration to 2028 preserves blank E & I, v3.4 formulas, B13:B14, leap 2/29, and ALL 12 months layout intact
+ # 6. Regeneration to 2028 preserves blank E & I, v3.4 formulas (100% parity), B13:B14, leap 2/29, and ALL 12 months layout intact
+ $beforeReset=@{}
+ foreach($m in 1..12){
+  $sh=$wb.Worksheets.Item("${m}월");$last=if($m -eq 2){30}elseif($m -in 4,6,9,11){31}else{32}
+  $cList=@("F2","G2","H2","F$($last+1)","F$($last+2)","F$($last+3)","F$($last+4)","H$($last+1)","H$($last+2)","H$($last+3)","H$($last+4)","E$($last+4)")
+  if($m % 3 -eq 0){for($r=1;$r -le 16;$r++){$cList+="M$r";$cList+="N$r"}}else{$cList+="N1";$cList+="N2"}
+  foreach($a in $cList){$beforeReset["${m}월!$a"]=[string]$sh.Range($a).Formula2}
+ }
  $xl.Run("'$($wb.Name)'!V33ApplyReset",2028,$true)|Out-Null
+ foreach($k in $beforeReset.Keys){
+  $pt=$k -split '!';$after=[string]$wb.Worksheets.Item($pt[0]).Range($pt[1]).Formula2
+  Check ($after -ceq $beforeReset[$k]) "reset formula parity $k"
+ }
  foreach($m in 1..12){
   $sh=$wb.Worksheets.Item("${m}월")
   Check ($xl.Run('V33DatesCanonical',$sh,$m)) "2028 ${m}월 V33DatesCanonical"
