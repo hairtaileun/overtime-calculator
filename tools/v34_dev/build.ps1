@@ -122,20 +122,14 @@ try {
   $sh.Range("H2:H$last").Formula2=(Build-H-Formula $m)
   $sh.Range("F$($last+4)").Formula2=(Build-Duty-Formula $m)
 
-  # Rebuild all 7 FormatConditions cleanly on A2:L{last}
+  # Rebuild all 4 FormatConditions cleanly on A2:L{last} (no amber warning CF)
   $sh.Range("A2:L$last").FormatConditions.Delete()
   $fc=$sh.Range("A2:A$activeLast").FormatConditions.Add(2,$null,'=AND($A2<>"",$B2="휴일")')
   $fc.Interior.Color=0x00FFFF;$fc.Font.Color=0x0000FF;$fc.StopIfTrue=$true
   $fc=$sh.Range("C2:D$activeLast").FormatConditions.Add(2,$null,'=IFERROR(AND(C2<>"",OR(COUNT(C2)<>1,C2<0,C2>=1,ABS(C2*1440-ROUND(C2*1440,0))>=0.0000001,AND($C2<>"",$D2<>"",$D2<=$C2))),TRUE)')
   $fc.Interior.Color=0xE1E4FC;$fc.Font.Color=0x202099;$fc.StopIfTrue=$true
-  $fc=$sh.Range("G2:G$activeLast").FormatConditions.Add(2,$null,'=IFERROR(AND($A2<>"",$B2="평일",$C2<>"",$E2<>"",$E2>0,$C2<=설정!$B$13,($C2+$E2)>설정!$B$13,$I2<>"오전제외",$I2<>"모두제외"),FALSE)')
-  $fc.Interior.Color=0xCCF2FF;$fc.Font.Color=0x00579C;$fc.StopIfTrue=$false
-  $fc=$sh.Range("H2:H$activeLast").FormatConditions.Add(2,$null,'=IFERROR(AND($A2<>"",$B2="평일",$D2<>"",$E2<>"",$E2>0,$D2>=설정!$B$14,($D2-$E2)<설정!$B$14,$I2<>"오후제외",$I2<>"모두제외"),FALSE)')
-  $fc.Interior.Color=0xCCF2FF;$fc.Font.Color=0x00579C;$fc.StopIfTrue=$false
   $fc=$sh.Range("I2:I$activeLast").FormatConditions.Add(2,$null,'=IFERROR(AND($I2<>"",$I2<>"오전제외",$I2<>"오후제외",$I2<>"모두제외"),TRUE)')
   $fc.Interior.Color=0xE1E4FC;$fc.Font.Color=0x202099;$fc.StopIfTrue=$true
-  $fc=$sh.Range("I2:I$activeLast").FormatConditions.Add(2,$null,'=IFERROR(AND($A2<>"",$B2="평일",$E2<>"",$E2>0,OR(AND($C2<>"",$C2<=설정!$B$13,($C2+$E2)>설정!$B$13,$I2<>"오전제외",$I2<>"모두제외"),AND($D2<>"",$D2>=설정!$B$14,($D2-$E2)<설정!$B$14,$I2<>"오후제외",$I2<>"모두제외"))),FALSE)')
-  $fc.Interior.Color=0xCCF2FF;$fc.Font.Color=0x00579C;$fc.StopIfTrue=$false
   $fc=$sh.Range("K2:L$activeLast").FormatConditions.Add(2,$null,'=IFERROR(OR(AND($L2<>"",OR($K2="",$A2="",COUNT($L2)<>1,$L2<0,$L2<>INT($L2))),AND($K2<>"",SUMPRODUCT(--IFERROR((V33Vendors&"")=($K2&""),FALSE))<>1)),TRUE)')
   $fc.Interior.Color=0xE1E4FC;$fc.Font.Color=0x202099;$fc.StopIfTrue=$true
  }
@@ -246,14 +240,8 @@ try {
     fc.Interior.color = RGB(255, 255, 0): fc.Font.color = RGB(255, 0, 0): fc.StopIfTrue = True
     Set fc = sh.Range("C2:D" & lastRow).FormatConditions.Add(Type:=xlExpression, Formula1:="=IFERROR(AND(C2<>"""",OR(COUNT(C2)<>1,C2<0,C2>=1,ABS(C2*1440-ROUND(C2*1440,0))>=0.0000001,AND($C2<>"""",$D2<>"""",$D2<=$C2))),TRUE)")
     fc.Interior.color = RGB(252, 228, 225): fc.Font.color = RGB(153, 32, 32): fc.StopIfTrue = True
-    Set fc = sh.Range("G2:G" & lastRow).FormatConditions.Add(Type:=xlExpression, Formula1:="=IFERROR(AND($A2<>"""",$B2=""평일"",$C2<>"""",$E2<>"""",$E2>0,$C2<=설정!$B$13,($C2+$E2)>설정!$B$13,$I2<>""오전제외"",$I2<>""모두제외""),FALSE)")
-    fc.Interior.color = RGB(255, 242, 204): fc.Font.color = RGB(156, 87, 0): fc.StopIfTrue = False
-    Set fc = sh.Range("H2:H" & lastRow).FormatConditions.Add(Type:=xlExpression, Formula1:="=IFERROR(AND($A2<>"""",$B2=""평일"",$D2<>"""",$E2<>"""",$E2>0,$D2>=설정!$B$14,($D2-$E2)<설정!$B$14,$I2<>""오후제외"",$I2<>""모두제외""),FALSE)")
-    fc.Interior.color = RGB(255, 242, 204): fc.Font.color = RGB(156, 87, 0): fc.StopIfTrue = False
     Set fc = sh.Range("I2:I" & lastRow).FormatConditions.Add(Type:=xlExpression, Formula1:="=IFERROR(AND($I2<>"""",$I2<>""오전제외"",$I2<>""오후제외"",$I2<>""모두제외""),TRUE)")
     fc.Interior.color = RGB(252, 228, 225): fc.Font.color = RGB(153, 32, 32): fc.StopIfTrue = True
-    Set fc = sh.Range("I2:I" & lastRow).FormatConditions.Add(Type:=xlExpression, Formula1:="=IFERROR(AND($A2<>"""",$B2=""평일"",$E2<>"""",$E2>0,OR(AND($C2<>"""",$C2<=설정!$B$13,($C2+$E2)>설정!$B$13,$I2<>""오전제외"",$I2<>""모두제외""),AND($D2<>"""",$D2>=설정!$B$14,($D2-$E2)<설정!$B$14,$I2<>""오후제외"",$I2<>""모두제외""))),FALSE)")
-    fc.Interior.color = RGB(255, 242, 204): fc.Font.color = RGB(156, 87, 0): fc.StopIfTrue = False
     Set fc = sh.Range("K2:L" & lastRow).FormatConditions.Add(Type:=xlExpression, Formula1:="=IFERROR(OR(AND($L2<>"""",OR($K2="""",$A2="""",COUNT($L2)<>1,$L2<0,$L2<>INT($L2))),AND($K2<>"""",SUMPRODUCT(--IFERROR((V33Vendors&"""")=($K2&""""),FALSE))<>1)),TRUE)")
     fc.Interior.color = RGB(252, 228, 225): fc.Font.color = RGB(153, 32, 32): fc.StopIfTrue = True
 '@ -replace "\r?\n","`r`n")
@@ -551,7 +539,7 @@ Public Function V33AppearanceDamaged(ByVal sh As Worksheet, ByVal hit As Range) 
                 Case 2: fmt = "mm""월""\ dd""일""": kind = xlValidateList: list = "평일,휴일": fill = RGB(255, 255, 255)
                 Case 3, 4: fmt = "hh:mm": kind = xlValidateCustom: expectedCF = 1
                 Case 5: fmt = "hh:mm": kind = xlValidateCustom
-                Case 9: fmt = "@": kind = xlValidateList: list = "오전제외,오후제외,모두제외": expectedCF = 2
+                Case 9: fmt = "@": kind = xlValidateList: list = "오전제외,오후제외,모두제외": expectedCF = 1
                 Case 10: wrap = True
                 Case 11: fmt = "@": wrap = True: kind = xlValidateList: list = "=V33VendorOptions": expectedCF = 1
                 Case 12: fmt = V33WonFormat(): kind = xlValidateCustom: expectedCF = 1
@@ -987,8 +975,59 @@ End Function
  $thisWb.DeleteLines(1,$thisWb.CountOfLines);$thisWb.AddFromString($wSrc)
 
  # ============================================================================
- # 7. Add V34Insarang standard module & create btnImportInsarang on 설정!C2:C3
+ # 7. Add V34Insarang module, V34ImportPreviewForm UserForm, & btnImportInsarang
  # ============================================================================
+ $frm=$wb.VBProject.VBComponents.Add(3) # vbext_ct_MSForm
+ $frm.Name='V34ImportPreviewForm'
+ $frm.Properties.Item('Caption').Value='인사랑 가져오기 미리보기'
+ $frm.Properties.Item('Width').Value=520
+ $frm.Properties.Item('Height').Value=390
+ $tb=$frm.Designer.Controls.Add('Forms.TextBox.1','txtPreview',$true)
+ $tb.Left=12;$tb.Top=12;$tb.Width=488;$tb.Height=308
+ $tb.MultiLine=$true;$tb.WordWrap=$true;$tb.ScrollBars=2;$tb.Locked=$true
+ $b1=$frm.Designer.Controls.Add('Forms.CommandButton.1','btnOverwrite',$true)
+ $b1.Left=12;$b1.Top=328;$b1.Width=164;$b1.Height=28;$b1.Caption='확인 (덮어쓰기 반영)'
+ $b2=$frm.Designer.Controls.Add('Forms.CommandButton.1','btnFillOnly',$true)
+ $b2.Left=186;$b2.Top=328;$b2.Width=154;$b2.Height=28;$b2.Caption='빈 날짜만 채우기'
+ $b3=$frm.Designer.Controls.Add('Forms.CommandButton.1','btnCancel',$true)
+ $b3.Left=350;$b3.Top=328;$b3.Width=150;$b3.Height=28;$b3.Caption='취소';$b3.Cancel=$true
+ $frmCode=(@'
+Option Explicit
+Public UserChoice As String
+
+Private Sub UserForm_Initialize()
+    UserChoice = "cancel"
+    Me.txtPreview.Font.Name = "맑은 고딕": Me.txtPreview.Font.Size = 9.5
+    Me.btnOverwrite.Font.Name = "맑은 고딕": Me.btnOverwrite.Font.Size = 9.5
+    Me.btnFillOnly.Font.Name = "맑은 고딕": Me.btnFillOnly.Font.Size = 9.5
+    Me.btnCancel.Font.Name = "맑은 고딕": Me.btnCancel.Font.Size = 9.5
+End Sub
+
+Private Sub btnOverwrite_Click()
+    UserChoice = "overwrite"
+    Me.Hide
+End Sub
+
+Private Sub btnFillOnly_Click()
+    UserChoice = "fill"
+    Me.Hide
+End Sub
+
+Private Sub btnCancel_Click()
+    UserChoice = "cancel"
+    Me.Hide
+End Sub
+
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+    If CloseMode = vbFormControlMenu Then
+        UserChoice = "cancel"
+        Cancel = True
+        Me.Hide
+    End If
+End Sub
+'@ -replace "\r?\n","`r`n")
+ $frm.CodeModule.AddFromString($frmCode)
+
  $insComp=$wb.VBProject.VBComponents.Add(1) # vbext_ct_StdModule
  $insComp.Name='V34Insarang'
  $insSrc=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'V34Insarang.bas'),[Text.UTF8Encoding]::new($false))
@@ -1045,12 +1084,12 @@ End Function
   @('E31','K 급량사용 / L 사용금액'),
   @('F31','급량 시트에 등록된 사용처를 먼저 선택하고 실제 지출액을 원 단위 정수로 입력합니다.'),
   @('E33','평일 초근: 평일 기본 1시간 공제는 자동 차감되며 E열 추가제외가 있으면 함께 뺍니다. 현업(B12 예)은 08:01~08:59 조기출근도 포함해 정규 9시간+기본 1시간(총 10시간)과 추가제외를 뺍니다. 비현업(아니오)은 오전 1시간 이상 시 오후 합산, 오전 미달 시 오후 1시간 이상만 계산해 기본 1시간과 추가제외를 빼며 월 인정초근에 기본 정액분 10시간을 더합니다.'),
-  @('E34','평일 급량: B13(기본 08:00)까지 출근하면 오전 1개, B14(기본 19:00)부터 퇴근하면 오후 1개이며 I열 급량조정으로 개별 제외할 수 있습니다. E열 추가제외로 기준시각을 벗어나면 G·H·I에 주황 힌트가 표시됩니다.'),
+  @('E34','평일 급량: B13(기본 08:00)까지 출근하면 오전 1개, B14(기본 19:00)부터 퇴근하면 오후 1개이며 식사 제외 등 예외 날은 I열 급량조정에서 개별 제외할 수 있습니다. 출근 또는 퇴근만 입력해도 해당 급량은 계산됩니다.'),
   @('H37','추가제외'),
   @('E49','사용할 때마다 해당 월 K열에서 사용처를 선택하고 L열에 금액을 입력하세요. 급량 시트 O열 사용액과 P열 잔여액을 확인합니다. 예: 신청 50,000원, 사용 7,000원이면 잔여 43,000원(이월금 없음).'),
   @('E52','기존 파일을 별도로 저장하고 B1에 새 연도를 입력한 뒤 재생성을 누르세요. B1만 바꾸면 기존 B18 연도의 달력과 기록이 유지됩니다. 연도를 유지하려면 F3:F15 또는 G3:G15를 B2에 붙여넣으세요.'),
   @('E53','재생성 경고에서 예를 누르면 모든 월의 출퇴근·추가제외·급량조정·비고·급량 사용 및 장부 금액·비고가 초기화됩니다. 휴일 구분은 기본값으로 복원되고 사용처와 B2:B14 설정은 유지됩니다. 아니오는 기존 기록을 유지합니다.'),
-  @('E56','인사랑 가져오기: C2:C3 버튼으로 인사랑 초과근무목록(.xls/.xlsx)을 선택하면 사전행 제외·정산 우선·신청시간 범위 보정(클램핑)·휴일근무 구분으로 출퇴근을 반영합니다(기존 추가제외·급량조정·비고·급량사용 유지). 삭제는 Delete를 사용하세요.')
+  @('E56','인사랑 가져오기: C2:C3 버튼으로 초과근무목록(.xls/.xlsx)을 선택하면 확인·정산(결재진행·완료·처리) 건을 추출해 변경 내역 전체를 미리보기로 보여준 뒤 확인 시 C·D·E(환산분)·B를 반영합니다(급량조정·비고·급량사용 유지).')
  )
  foreach($entry in $guideUpdates){SetText $s $entry[0] $entry[1]}
  # Update example table H38:H41 (shifted +2 rows from H36:H39)

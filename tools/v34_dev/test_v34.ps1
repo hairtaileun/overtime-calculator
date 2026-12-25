@@ -87,17 +87,10 @@ try{
  $m1.Range('I5').ClearContents()|Out-Null
  Check ($m1.Range('G5').Value2 -eq 1 -and $m1.Range('H5').Value2 -eq 1) 'I cleared => G=1, H=1'
 
- # 부가규칙: E>0 pushes C+E > B13 and D-E < B14 => soft amber DisplayFormat on G, H, I
+ # No amber CF warning: E>0 crossing cutoff keeps normal background (no orange clutter)
  $m1.Range('C5').Value2=745;$m1.Range('D5').Value2=1915;$m1.Range('E5').Value2=30
  $amber=0xCCF2FF
- Check ($m1.Range('G5').DisplayFormat.Interior.Color -eq $amber) '부가규칙 G5 amber hint ON'
- Check ($m1.Range('H5').DisplayFormat.Interior.Color -eq $amber) '부가규칙 H5 amber hint ON'
- Check ($m1.Range('I5').DisplayFormat.Interior.Color -eq $amber) '부가규칙 I5 amber hint ON'
- $m1.Range('I5').Value2='오후제외'
- Check ($m1.Range('H5').DisplayFormat.Interior.Color -ne $amber) '부가규칙 H5 amber cleared after 오후제외'
- Check ($m1.Range('G5').DisplayFormat.Interior.Color -eq $amber) '부가규칙 G5 amber still ON'
- $m1.Range('I5').Value2='모두제외'
- Check ($m1.Range('G5').DisplayFormat.Interior.Color -ne $amber -and $m1.Range('I5').DisplayFormat.Interior.Color -ne $amber) '부가규칙 all amber cleared after 모두제외'
+ Check ($m1.Range('G5').DisplayFormat.Interior.Color -ne $amber -and $m1.Range('H5').DisplayFormat.Interior.Color -ne $amber -and $m1.Range('I5').DisplayFormat.Interior.Color -ne $amber) 'no amber warning CF on G/H/I'
  $m1.Range('C5:E5,I5').ClearContents()|Out-Null
 
  # Shifted K/L ledger link still works
@@ -133,59 +126,108 @@ try{
  $cfg.Range('B1').PasteSpecial(-4104)|Out-Null
  $xl.GetType().InvokeMember('CutCopyMode','SetProperty',$null,$xl,@($false))|Out-Null
 
- # 5. Improvement #4: Insarang importer on synthetic anonymized 30-col workbook
+ # 5. Improvement #4: Insarang preview (18+ rows no truncation), status allowlist, E converted overwrite, future plan untouched
  $tmpIns=Join-Path ([IO.Path]::GetTempPath()) ("insarang_synth_" + [Guid]::NewGuid().ToString('N') + ".xlsx")
  $fw=$xl.Workbooks.Add();$fs=$fw.Worksheets.Item(1)
  $hdrs=@('0','No.','근무일자','부서','직급','고유식별번호','성명','생년월일','근무형태','현업여부','휴일구분','자료구분','결재상태','출근(기본)','퇴근(기본)','출근(신청)','퇴근(신청)','출근(실제)','퇴근(실제)','총초과(분)','제외(분)','수당시간(분)','c23','c24','c25','c26','c27','c28','c29','근무내역')
  for($c=1;$c -le 30;$c++){$fs.Cells.Item(1,$c).Value2=$hdrs[$c-1]}
  $synth=@(
-  # Row 2..4: 2027-08-01 (Sun, holiday duty) 사전/확인/정산
+  # 2027-08-01 (Sun, holiday duty) 사전/확인/정산
   @('','1','2027-08-01','부서A','직급A','EMP001','테스터A','01/01','정규','현업','휴일','사전','결재완료','09:00','18:00','09:00','19:00','00:00','00:00','600','0','0','','','','','','','','[휴일근무]업무'),
   @('','2','2027-08-01','부서A','직급A','EMP001','테스터A','01/01','정규','현업','휴일','확인','결재완료','09:00','18:00','09:00','19:00','08:55','18:04','544','0','0','','','','','','','','[휴일근무]업무'),
-  @('','3','2027-08-01','부서A','직급A','EMP001','테스터A','01/01','정규','현업','휴일','정산','처리','09:00','18:00','09:00','19:00','08:57','18:04','544','0','0','','','','','','','','[휴일근무]업무'),
-  # Row 5: 2027-08-18 (Wed, weekday) req=09:00~22:00, act=04:54~20:06 => MUST clamp to 09:00~20:06!
-  @('','4','2027-08-18','부서A','직급A','EMP001','테스터A','01/01','정규','현업','평일','정산','처리','09:00','18:00','09:00','22:00','04:54','20:06','126','0','126','','','','','','','','점검업무'),
-  # Row 6: 2027-08-19 (Thu, weekday) extra excl 30m, act=06:00~20:00 => F=3:30, E=00:30
-  @('','5','2027-08-19','부서A','직급A','EMP001','테스터A','01/01','정규','현업','평일','정산','처리','09:00','18:00','04:00','22:00','06:00','20:00','300','30','270','','','','','','','','점검업무'),
-  # Row 7: 2027-08-20 (Fri, weekday) rejected -> MUST skip
-  @('','6','2027-08-20','부서A','직급A','EMP001','테스터A','01/01','정규','현업','평일','확인','반려','09:00','18:00','04:00','22:00','06:00','20:00','300','0','0','','','','','','','','점검업무'),
-  # Row 8: 2027-08-23 (Mon) other employee EMP002 -> MUST filter out when EMP001 selected
-  @('','7','2027-08-23','부서A','직급A','EMP002','테스터B','02/02','정규','현업','평일','정산','처리','09:00','18:00','04:00','22:00','06:00','20:00','300','0','300','','','','','','','','다른직원')
+  @('','3','2027-08-01','부서A','직급A','EMP001','테스터A','01/01','정규','현업','휴일','정산','처리','09:00','18:00','09:00','19:00','08:57','18:04','544','0','0','','','','','','','','[휴일근무]업무')
  )
+ # Add 17 weekday rows (8/02..8/11, 8/13..8/17, 8/18 clamped, 8/19 excl=30) => 18 valid dates total (skipping 8/12 for in-range missing test!)
+ $no=4
+ foreach($day in @(2,3,4,5,6,7,8,9,10,11,13,14,15,16,17)){
+  $dt='2027-08-' + $day.ToString('00')
+  $st=if($day -eq 17){'결재진행'}else{'결재완료'}
+  $kd=if($day -eq 17){'확인'}else{'정산'}
+  $ap=if($day -eq 17){'결재진행'}else{'처리'}
+  $synth+=,@('',"$no",$dt,'부서A','직급A','EMP001','테스터A','01/01','정규','현업','평일',$kd,$ap,'09:00','18:00','04:00','22:00','06:30','19:30','180','0','180','','','','','','','','업무')
+  $no++
+ }
+ # 2027-08-18 clamped (req 09:00~22:00, act 04:54~20:06, excl=0)
+ $synth+=,@('',"$no",'2027-08-18','부서A','직급A','EMP001','테스터A','01/01','정규','현업','평일','정산','처리','09:00','18:00','09:00','22:00','04:54','20:06','126','0','126','','','','','','','','점검업무');$no++
+ # 2027-08-19 extra excl 30m (확인 + 결재완료)
+ $synth+=,@('',"$no",'2027-08-19','부서A','직급A','EMP001','테스터A','01/01','정규','현업','평일','확인','결재완료','09:00','18:00','04:00','22:00','06:00','20:00','300','30','270','','','','','','','','점검업무');$no++
+ # 2027-08-20 rejected & 2027-08-21 작성중 & 2027-08-22 미상신 -> ALL MUST BE EXCLUDED by allowlist!
+ $synth+=,@('',"$no",'2027-08-20','부서A','직급A','EMP001','테스터A','01/01','정규','현업','평일','확인','반려','09:00','18:00','04:00','22:00','06:00','20:00','300','0','0','','','','','','','','반려건');$no++
+ $synth+=,@('',"$no",'2027-08-21','부서A','직급A','EMP001','테스터A','01/01','정규','현업','평일','확인','작성중','09:00','18:00','04:00','22:00','06:00','20:00','300','0','0','','','','','','','','작성중건');$no++
+ $synth+=,@('',"$no",'2027-08-22','부서A','직급A','EMP001','테스터A','01/01','정규','현업','평일','확인','미상신','09:00','18:00','04:00','22:00','06:00','20:00','300','0','0','','','','','','','','미상신건');$no++
+ # 2027-08-23 other employee EMP002 -> MUST filter out
+ $synth+=,@('',"$no",'2027-08-23','부서A','직급A','EMP002','테스터B','02/02','정규','현업','평일','정산','처리','09:00','18:00','04:00','22:00','06:00','20:00','300','0','300','','','','','','','','다른직원')
  for($i=0;$i -lt $synth.Count;$i++){
   for($c=1;$c -le 30;$c++){$fs.Cells.Item($i+2,$c).NumberFormat='@';$fs.Cells.Item($i+2,$c).Value2=$synth[$i][$c-1]}
  }
  $fw.SaveAs($tmpIns,51);$fw.Close($false)
 
- # Put pre-existing E(추가제외), I(급량조정), J(비고) on 8/18 (where Insarang has 제외=0) to verify ALL THREE are preserved on overwrite!
+ # Pre-fill 18 days (8/01..8/11, 8/13..8/19) with different planned times + 8/12 (in-range missing) + 8/30 (Mon future plan after maxDate 8/19!)
+ foreach($day in @(1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,30)){
+  $r=$day+1;$m8.Cells.Item($r,3).Value2=700;$m8.Cells.Item($r,4).Value2=1900
+ }
+ # Set pre-existing E=00:15, I=오후제외, J=기존메모유지 on 8/18 (row 19), and E=00:45 on 8/19 (row 20)
  $m8.Range('E19').Value2=15;$m8.Range('I19').Value2='오후제외';$m8.Range('J19').Value2='기존메모유지'
+ $m8.Range('E20').Value2=45
+
+ # Verify 1:1 preview lists ALL 18 changed rows (no 15-row truncation!), shows range, flags 8/12, NEVER mentions 8/30!
+ $prev=[string]$xl.Run("'$($wb.Name)'!V34PreviewInsarangCore",$tmpIns,'EMP001|테스터A',$true,$true,$false)
+ Check ($prev.Contains('불러온 기간: 2027-08-01 ~ 2027-08-19')) "preview date range ($prev)"
+ Check ($prev.Contains('기존값 변경 내역 - 전체 18건')) "preview shows all 18 changed rows"
+ Check ($prev.Contains('1. 8/01') -and $prev.Contains('18. 8/19')) "preview includes row 1 through row 18 without truncation"
+ Check ($prev.Contains('[제외:00:15]') -and $prev.Contains('[제외:없음]')) "preview shows 8/18 E diff 00:15->없음"
+ Check ($prev.Contains('[제외:00:45]') -and $prev.Contains('[제외:00:30]')) "preview shows 8/19 E diff 00:45->00:30"
+ Check ($prev.Contains('확인 필요(불러온 기간 내 엑셀에만 출퇴근 존재): 1건 (8/12)')) "preview flags in-range missing 8/12"
+ Check (-not $prev.Contains('8/30')) "preview does NOT mention future plan 8/30"
+
+ # Now apply overwrite -> C, D, E(converted), B updated; I, J, K:L & future 8/30 preserved!
  $sum=[string]$xl.Run("'$($wb.Name)'!V34ImportInsarangCore",$tmpIns,'EMP001|테스터A','overwrite',$true,$true,$false)
- Check ($sum.Contains('평일 반영: 2건') -and $sum.Contains('휴일 반영: 1건')) "insarang summary counts ($sum)"
- Check ($sum.Contains('신청시간 범위 보정(클램핑): 1건 (8/18)')) "insarang summary clamped ($sum)"
+ Check ($sum.Contains('불러온 기간: 2027-08-01 ~ 2027-08-19')) "summary date range"
+ Check ($sum.Contains('평일 반영: 17건 / 휴일 반영: 1건')) "summary includes 확인+결재진행 8/17 and excludes 반려/작성중/미상신"
+ Check (-not $sum.Contains('8/30')) "summary does NOT mention future plan 8/30"
  Check ($m8.Range('F36').Value2 -eq 1) 'insarang 8/1 holiday duty=1'
+ Near $m8.Range('C18').Value2 (6.5/24) 'insarang imported 확인+결재진행 8/17'
  Near $m8.Range('C19').Value2 (9/24) 'insarang 8/18 C clamped to 09:00'
  Near $m8.Range('D19').Value2 (1206/1440) 'insarang 8/18 D=20:06'
- Near $m8.Range('E19').Value2 (15/1440) 'insarang preserved existing E19=00:15'
- Check ([string]$m8.Range('I19').Value2 -ceq '오후제외') 'insarang preserved existing I19=오후제외'
- Near $m8.Range('F19').Value2 (45/1440) 'insarang 8/18 F=0:45 with preserved E19=00:15'
+ Check ($null -eq $m8.Range('E19').Value2) 'insarang overwrote E19=00:15 -> blank (converted 0)'
+ Check ([string]$m8.Range('I19').Value2 -ceq '오후제외') 'insarang preserved I19=오후제외'
+ Check ([string]$m8.Range('J19').Value2 -ceq '기존메모유지') 'insarang preserved J19=기존메모유지'
+ Near $m8.Range('F19').Value2 (1/24) 'insarang 8/18 F=1:00'
  Check ($m8.Range('G19').Value2 -eq 0 -and $m8.Range('H19').Value2 -eq 0) 'insarang 8/18 G=0, H=0 with preserved I19=오후제외'
- Check ([string]$m8.Range('J19').Value2 -ceq '기존메모유지') 'insarang preserved J19 비고'
- Check ($null -eq $m8.Range('J2').Value2 -and $null -eq $m8.Range('J20').Value2) 'insarang left J2/J20 blank'
- Near $m8.Range('E20').Value2 (30/1440) 'insarang filled blank E20=00:30 from 제외(분)=30'
- Near $m8.Range('F20').Value2 (3.5/24) 'insarang 8/19 F=3:30'
- # Re-import with existing E20=00:45 (different from Insarang 제외=30) -> must keep 00:45 and note in summary!
- $m8.Range('E20').Value2=45
- $sumKeep=[string]$xl.Run("'$($wb.Name)'!V34ImportInsarangCore",$tmpIns,'EMP001|테스터A','overwrite',$true,$true,$false)
- Near $m8.Range('E20').Value2 (45/1440) 'insarang kept existing E20=00:45 even when Insarang excl=30'
- Check ($sumKeep.Contains('기존 추가제외(E열) 유지 1건 (8/19')) "insarang noted kept E20 ($sumKeep)"
- Check ($null -eq $m8.Range('C21').Value2) 'insarang skipped rejected 8/20'
+ Near $m8.Range('E20').Value2 (30/1440) 'insarang overwrote E20=00:45 -> 00:30'
+ Check ($null -eq $m8.Range('C21').Value2 -and $null -eq $m8.Range('C22').Value2 -and $null -eq $m8.Range('C23').Value2) 'insarang excluded 반려/작성중/미상신 8/20..8/22'
  Check ($null -eq $m8.Range('C24').Value2) 'insarang filtered out EMP002 8/23'
+ Near $m8.Range('C31').Value2 (7/24) 'future plan 8/30 C preserved'
+ Near $m8.Range('D31').Value2 (19/24) 'future plan 8/30 D preserved'
+
+ # Verify non-field (B12=아니오) weekday 제외(분)-60 conversion (60->blank, 90->00:30) and holiday 그대로 (60->01:00)
+ $tmpNf=Join-Path ([IO.Path]::GetTempPath()) ("insarang_nf_" + [Guid]::NewGuid().ToString('N') + ".xlsx")
+ $fw2=$xl.Workbooks.Add();$fs2=$fw2.Worksheets.Item(1)
+ for($c=1;$c -le 30;$c++){$fs2.Cells.Item(1,$c).Value2=$hdrs[$c-1]}
+ $nfRows=@(
+  @('','1','2027-09-01','부서B','직급B','EMP009','비현업','01/01','정규','비현업','평일','정산','처리','09:00','18:00','06:00','23:00','08:00','19:30','150','60','90','','','','','','','','기본60만'),
+  @('','2','2027-09-02','부서B','직급B','EMP009','비현업','01/01','정규','비현업','평일','정산','처리','09:00','18:00','06:00','23:00','08:00','20:00','180','90','90','','','','','','','','기본60+추가30'),
+  @('','3','2027-09-04','부서B','직급B','EMP009','비현업','01/01','정규','비현업','휴일','정산','처리','09:00','18:00','09:00','15:00','09:00','15:00','360','60','300','','','','','','','','휴일식사60')
+ )
+ for($i=0;$i -lt $nfRows.Count;$i++){for($c=1;$c -le 30;$c++){$fs2.Cells.Item($i+2,$c).NumberFormat='@';$fs2.Cells.Item($i+2,$c).Value2=$nfRows[$i][$c-1]}}
+ $fw2.SaveAs($tmpNf,51);$fw2.Close($false)
+ $cfg.Range('B12').Value2='아니오';$cfg.Range('B6').Value2='아니오'
+ $m9=$wb.Worksheets.Item('9월')
+ $xl.Run("'$($wb.Name)'!V34ImportInsarangCore",$tmpNf,'','overwrite',$true,$true,$false)|Out-Null
+ Check ($null -eq $m9.Range('E2').Value2) '비현업 평일 제외60 -> E blank (no double deduction)'
+ Near $m9.Range('F2').Value2 (1.5/24) '비현업 평일 08:00~19:30 제외60 -> F=1:30'
+ Near $m9.Range('E3').Value2 (30/1440) '비현업 평일 제외90 -> E=00:30'
+ Near $m9.Range('F3').Value2 (1.5/24) '비현업 평일 08:00~20:00 제외90 -> F=1:30'
+ Near $m9.Range('E5').Value2 (1/24) '비현업 휴일 제외60 -> E=01:00 (not minus 60)'
+ Near $m9.Range('F5').Value2 (5/24) '비현업 휴일 09:00~15:00 제외60 -> F=5:00'
+ Remove-Item -LiteralPath $tmpNf -Force -ErrorAction SilentlyContinue
 
  # Verify fill mode skips existing days
+ $cfg.Range('B12').Value2='예';$cfg.Range('B6').Value2='예'
  $m8.Range('C19').Value2=830
  $sumFill=[string]$xl.Run("'$($wb.Name)'!V34ImportInsarangCore",$tmpIns,'EMP001|테스터A','fill',$true,$true,$false)
  Near $m8.Range('C19').Value2 (8.5/24) 'insarang fill mode kept existing 8/18'
- Check ($sumFill.Contains('기존기록 유지 3건')) "insarang fill skipped 3 existing ($sumFill)"
+ Check ($sumFill.Contains('기존기록 유지 18건')) "insarang fill skipped 18 existing ($sumFill)"
 
  # 6. Regeneration to 2028 preserves blank E & I, v3.4 formulas, B13:B14, leap 2/29, and ALL 12 months layout intact
  $xl.Run("'$($wb.Name)'!V33ApplyReset",2028,$true)|Out-Null

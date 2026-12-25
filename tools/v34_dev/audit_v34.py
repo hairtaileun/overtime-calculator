@@ -147,7 +147,7 @@ def main() -> None:
                 if col == "I":
                     need("오전제외,오후제외,모두제외" in f1 and dv_by_sqref[sq].attrib.get("allowBlank") == "1", f"{name}-dv-I")
 
-            # Verify 부가규칙 conditional formatting on G, H, I (standard + x14 cross-sheet extLst)
+            # Verify clean conditional formatting (no amber warning CF on G/H; 1 red-error CF on I & K:L)
             cfs = {}
             for cf in root.findall(".//m:conditionalFormatting", NS):
                 sq = cf.attrib.get("sqref", "")
@@ -157,9 +157,9 @@ def main() -> None:
                 if sq_el is not None and sq_el.text:
                     sq = sq_el.text.strip()
                     cfs[sq] = cfs.get(sq, 0) + len(cf.findall("x14:cfRule", NS))
-            need(cfs.get(f"G2:G{active_last}", 0) == 1, f"{name}-cf-G-amber")
-            need(cfs.get(f"H2:H{active_last}", 0) == 1, f"{name}-cf-H-amber")
-            need(cfs.get(f"I2:I{active_last}", 0) == 2, f"{name}-cf-I-err-amber")
+            need(cfs.get(f"G2:G{active_last}", 0) == 0, f"{name}-cf-G-none")
+            need(cfs.get(f"H2:H{active_last}", 0) == 0, f"{name}-cf-H-none")
+            need(cfs.get(f"I2:I{active_last}", 0) == 1, f"{name}-cf-I-err-only")
             need(cfs.get(f"K2:L{active_last}", 0) == 1, f"{name}-cf-KL-err")
 
             duty_f = cells[f"F{last+4}"].find("m:f", NS).text
