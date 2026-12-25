@@ -1,4 +1,4 @@
-"""Static OOXML integrity & formula consistency audit for 2027초과v3.4(개발중).xlsm."""
+"""Static OOXML integrity & formula consistency audit for 2027초과v3.4(개발중).xlsm (#1-#4)."""
 import hashlib
 import sys
 import zipfile
@@ -8,6 +8,8 @@ from pathlib import Path
 NS = {
     "m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
     "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+    "x14": "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main",
+    "xm": "http://schemas.microsoft.com/office/excel/2006/main",
 }
 
 EXPECTED_SHEETS = ["설정", "급량"] + [f"{m}월" for m in range(1, 13)]
@@ -31,7 +33,6 @@ def main() -> None:
         vba_sha = hashlib.sha256(z.read("xl/vbaProject.bin")).hexdigest()
         need(not any(n.startswith("xl/externalLinks/") for n in names), "no-external-links")
 
-        # Shared strings
         sst = []
         if "xl/sharedStrings.xml" in names:
             sst_root = ET.fromstring(z.read("xl/sharedStrings.xml"))
@@ -54,11 +55,17 @@ def main() -> None:
             sheet_paths[name] = target
         need(sheets == EXPECTED_SHEETS, f"14-sheets got={sheets}")
 
-        # No legacy _FilterDatabase
+        dn_map = {}
         for dn in wb_root.findall(".//m:definedNames/m:definedName", NS):
-            need(dn.attrib.get("name") != "_xlnm._FilterDatabase", "no-legacy-filter-name")
+            nm = dn.attrib.get("name", "")
+            need(nm != "_xlnm._FilterDatabase", "no-legacy-filter-name")
+            dn_map[nm] = dn.text or ""
 
-        # Inspect every sheet for cached errors, broken refs, freeze panes
+        # Verify shifted V33M*J/K named ranges point to K/L
+        for m in range(1, 13):
+            need(f"'{m}월'!$K:$K" in dn_map.get(f"V33M{m}J", ""), f"V33M{m}J-shifted-to-K")
+            need(f"'{m}월'!$L:$L" in dn_map.get(f"V33M{m}K", ""), f"V33M{m}K-shifted-to-L")
+
         def cell_val(c):
             t = c.attrib.get("t")
             v = c.find("m:v", NS)
@@ -82,31 +89,44 @@ def main() -> None:
                 if c.attrib.get("t") == "e":
                     raise AssertionError(f"cached-error-{name}-{ref}")
 
-        # Inspect monthly sheets for v3.4 improvements (#1 & #2)
+        # Verify 설정 B13:B18
+        cfg_root = ET.fromstring(z.read(sheet_paths["설정"]))
+        cfg_cells = {c.attrib["r"]: c for c in cfg_root.findall(".//m:sheetData/m:row/m:c", NS)}
+        need(cell_val(cfg_cells["A13"]) == "오전급량 기준시각", "cfg-A13")
+        need(cell_val(cfg_cells["A14"]) == "오후급량 기준시각", "cfg-A14")
+        need(cell_val(cfg_cells["B15"]) == "정상", "cfg-B15-ok")
+        need(cell_val(cfg_cells["B16"]) == "정상", "cfg-B16-ok")
+        need(cell_val(cfg_cells["B17"]) == "정상", "cfg-B17-ok")
+        need(cell_val(cfg_cells["B18"]) == "2027", "cfg-B18-2027")
+
+        # Verify all 12 monthly sheets
         for m in range(1, 13):
             name = f"{m}월"
             last = 30 if m == 2 else (31 if m in (4, 6, 9, 11) else 32)
+            active_last = 29 if m == 2 else last
             root = ET.fromstring(z.read(sheet_paths[name]))
             cells = {c.attrib["r"]: c for c in root.findall(".//m:sheetData/m:row/m:c", NS)}
 
             need(cell_val(cells["E1"]) == "추가제외", f"{name}-E1-header")
+            need(cell_val(cells["I1"]) == "급량조정", f"{name}-I1-header")
+            need(cell_val(cells["J1"]) == "비고", f"{name}-J1-header")
+            need(cell_val(cells["K1"]) == "급량사용", f"{name}-K1-header")
+            need(cell_val(cells["L1"]) == "사용금액", f"{name}-L1-header")
 
-            # E2:E{last} must be completely blank (no formula, no value)
-            for r in range(2, last + 1):
-                ec = cells.get(f"E{r}")
-                if ec is not None:
-                    need(ec.find("m:f", NS) is None, f"{name}-E{r}-no-formula")
-                    need(cell_val(ec) is None, f"{name}-E{r}-blank")
+            for col in ("E", "I"):
+                for r in range(2, last + 1):
+                    ec = cells.get(f"{col}{r}")
+                    if ec is not None:
+                        need(ec.find("m:f", NS) is None, f"{name}-{col}{r}-no-formula")
+                        need(cell_val(ec) is None, f"{name}-{col}{r}-blank")
 
-            # F2, G2, H2 formulas must exist and reflect v3.4 auto 1h deduction + blank E handling
             f2 = cells["F2"].find("m:f", NS).text
             g2 = cells["G2"].find("m:f", NS).text
             h2 = cells["H2"].find("m:f", NS).text
-            need("-600" in f2 and "-60-" in f2 and 'IF(INDEX($E:$E,ROW())="",0,' in f2, f"{name}-F2-v34-formula")
-            need('IF(INDEX($E:$E,ROW())="",0,' in g2, f"{name}-G2-v34-formula")
-            need("TIME(19,0,0)" in h2, f"{name}-H2-v34-formula")
+            need("-600" in f2 and "-60-" in f2 and "설정!$B$15" in f2, f"{name}-F2-v34")
+            need("설정!$B$13" in g2 and "설정!$B$16" in g2 and "오전제외" in g2, f"{name}-G2-v34")
+            need("설정!$B$14" in h2 and "설정!$B$16" in h2 and "오후제외" in h2, f"{name}-H2-v34")
 
-            # Verify every row 2..last in F, G, H matches row 2 formula (shared or explicit)
             for col, expected_f in (("F", f2), ("G", g2), ("H", h2)):
                 for r in range(2, last + 1):
                     c = cells.get(f"{col}{r}")
@@ -116,21 +136,34 @@ def main() -> None:
                     if f_el.text:
                         need(f_el.text == expected_f, f"{name}-{col}{r}-formula-parity")
 
-            # Verify shorthand-capable Data Validations on C, D, E
             dvs = root.findall(".//m:dataValidations/m:dataValidation", NS)
             dv_by_sqref = {dv.attrib.get("sqref", ""): dv for dv in dvs}
-            active_last = 29 if m == 2 else last
-            for col in ("C", "D", "E"):
+            for col in ("C", "D", "E", "I", "K", "L"):
                 sq = f"{col}2:{col}{active_last}"
                 need(sq in dv_by_sqref, f"{name}-dv-{sq}")
                 f1 = dv_by_sqref[sq].find("m:formula1", NS).text
-                need("2359" in f1 and "0.0000001" in f1, f"{name}-dv-shorthand-{sq}")
-                if col == "E":
-                    need(dv_by_sqref[sq].attrib.get("allowBlank") == "1", f"{name}-dv-E-allowBlank")
+                if col in ("C", "D", "E"):
+                    need("2359" in f1 and "0.0000001" in f1, f"{name}-dv-shorthand-{sq}")
+                if col == "I":
+                    need("오전제외,오후제외,모두제외" in f1 and dv_by_sqref[sq].attrib.get("allowBlank") == "1", f"{name}-dv-I")
 
-            # Verify duty formula accepts blank E
+            # Verify 부가규칙 conditional formatting on G, H, I (standard + x14 cross-sheet extLst)
+            cfs = {}
+            for cf in root.findall(".//m:conditionalFormatting", NS):
+                sq = cf.attrib.get("sqref", "")
+                cfs[sq] = cfs.get(sq, 0) + len(cf.findall("m:cfRule", NS))
+            for cf in root.findall(".//x14:conditionalFormatting", NS):
+                sq_el = cf.find("xm:sqref", NS)
+                if sq_el is not None and sq_el.text:
+                    sq = sq_el.text.strip()
+                    cfs[sq] = cfs.get(sq, 0) + len(cf.findall("x14:cfRule", NS))
+            need(cfs.get(f"G2:G{active_last}", 0) == 1, f"{name}-cf-G-amber")
+            need(cfs.get(f"H2:H{active_last}", 0) == 1, f"{name}-cf-H-amber")
+            need(cfs.get(f"I2:I{active_last}", 0) == 2, f"{name}-cf-I-err-amber")
+            need(cfs.get(f"K2:L{active_last}", 0) == 1, f"{name}-cf-KL-err")
+
             duty_f = cells[f"F{last+4}"].find("m:f", NS).text
-            need(f'(V33M{m}E="")' in duty_f, f"{name}-duty-blank-E")
+            need(f'(V33M{m}E="")' in duty_f and "설정!$B$15" in duty_f, f"{name}-duty-v34")
 
     print(f"V34_AUDIT_PASS sha256={file_sha} size={len(raw)} vba_sha256={vba_sha}")
 
