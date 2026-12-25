@@ -6,8 +6,8 @@ from pathlib import Path
 
 P=Path("2027초과v3.3.xlsm")
 NS={"x":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-VBA_SHA="44fdcc917d251abdd9e6ab4e90a74c5529317a897b07f6d57ba1beccbe088f2a"
-EXPECTED_SHA="d07fee66a78e89414f1665a09f25a1605cb7c92b11f63881f5708f049ac9e26a"
+VBA_SHA="f167e2a03d074bc1875a41a0a2f8e21b31355df7ae367283c1a5a2e9923bd777"
+EXPECTED_SHA="6153cd96b937f8465fe91c3d893dacfc71fe3aca45ad1002c075ffaa2c66c0b5"
 def need(x,msg):
     if not x: raise AssertionError(msg)
     print("V33_AUDIT_PASS",msg)
@@ -128,6 +128,7 @@ def main():
                 vendors=[v(f"A{r}") for r in range(2,31) if v(f"A{r}")]
                 opts=[v(f"AA{r}") for r in range(2,2+len(vendors))]
                 need(vendors==opts and names.get("V33VendorOptions")==f"급량!$AA$2:$AA${len(vendors)+1}","compact-vendor-options")
+                need(any(int(c.get("min"))<=27<=int(c.get("max")) and c.get("hidden")=="1" for c in doc.findall("x:cols/x:col",NS)),"hidden-vendor-options-col")
                 need(all(f"V33M{m}K" in f("O2") and f"V33M{m}J" in f("O2") for m in range(1,13)),"all-ledger-month-anchors")
                 need(all(not v(f"{c}{r}") for c in "BCDEFGHIJKLMNQ" for r in range(2,31)),"clean-ledger")
             else:

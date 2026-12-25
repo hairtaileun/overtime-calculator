@@ -72,6 +72,38 @@ try{
   Near $sh.Range("F$sum").Value2 (10/24) "after 2028 reset ${m}월 nonfield=10h"
  }
 
+ # 6. Bug B1: 급량!O:P delete/overwrite rejected and canonical formulas preserved
+ $led=$wb.Worksheets.Item('급량')
+ $led.Range('O2').ClearContents()|Out-Null
+ Check ($led.Range('O2').HasFormula) 'B1 O2 delete restored formula'
+ $led.Range('P2').Value2=999999
+ Check ($led.Range('P2').HasFormula) 'B1 P2 overwrite restored formula'
+ $led.Range('O31').Value2=12345
+ Check ($null -eq $led.Range('O31').Value2) 'B1 O31 below table cleared'
+
+ # 7. Bug B2: 설정!B12 V33AppearanceDamaged is False before and after edit
+ Check (-not $xl.Run('V33AppearanceDamaged',$cfg,$cfg.Range('B12'))) 'B2 B12 not damaged initially'
+ $cfg.Range('B12').Value2='예'
+ Check (-not $xl.Run('V33AppearanceDamaged',$cfg,$cfg.Range('B12'))) 'B2 B12 not damaged after edit'
+
+ # 8. Bug B3: 급량!AA hidden and self-healing on clear/overwrite/error
+ Check ([bool]$led.Columns.Item('AA').Hidden) 'B3 AA column hidden'
+ $origAA2=[string]$led.Range('AA2').Value2
+ $led.Range('AA2:AA8').ClearContents()|Out-Null
+ Check ([string]$led.Range('AA2').Value2 -ceq $origAA2) 'B3 AA2 restored after clear'
+ $led.Range('AA2').Formula='=NA()'
+ Check ([string]$led.Range('AA2').Value2 -ceq $origAA2) 'B3 AA2 restored after #N/A'
+
+ # 9. Bug B4: 설정!B13:B16 auto-restored on clear/overwrite
+ foreach($a in 'B13','B14','B15','B16'){
+  $before=[string]$cfg.Range($a).Formula
+  $cfg.Range($a).ClearContents()|Out-Null
+  Check ([string]$cfg.Range($a).Formula -ceq $before) "B4 $a restored after clear"
+  $cfg.Range($a).Value2='broken'
+  Check ([string]$cfg.Range($a).Formula -ceq $before) "B4 $a restored after overwrite"
+ }
+ Check ([string]$cfg.Range('B13').Value2 -ceq '정상' -and [string]$cfg.Range('B14').Value2 -ceq '정상' -and [string]$cfg.Range('B15').Value2 -ceq '정상') 'B4 status cells remain 정상'
+
  Write-Host "V33_FIXED10_PASS=$checks"
  $wb.Close($false);$wb=$null
 }finally{if($wb){try{$wb.Close($false)}catch{}};if($xl){try{$xl.AutomationSecurity=$sec;$xl.Quit()}catch{};[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($xl)}}

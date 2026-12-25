@@ -111,9 +111,9 @@
 
 ## 배포 및 변경 이력
 
-**SHA-256:** `d07fee66a78e89414f1665a09f25a1605cb7c92b11f63881f5708f049ac9e26a`
+**SHA-256:** `6153cd96b937f8465fe91c3d893dacfc71fe3aca45ad1002c075ffaa2c66c0b5`
 
-**파일 크기:** 272884 bytes
+**파일 크기:** 275303 bytes
 
 - [휴일근무수당 입력 보정 및 실제 Excel 검증](https://github.com/hairtaileun/ai-host-orchestrator/actions/runs/51601912144)
 - [현업 계산 설정 및 조기출근 경계 실제 Excel 검증](https://github.com/hairtaileun/ai-host-orchestrator/actions/runs/51553259106)
