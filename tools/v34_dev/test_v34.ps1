@@ -30,6 +30,11 @@ try{
   Check (-not $sh.Range("E$last").HasFormula -and $null -eq $sh.Range("E$last").Value2) "${m}월 E$last blank"
   Check ($null -eq $sh.Range('I2').Value2 -and $null -eq $sh.Range("I$last").Value2) "${m}월 I blank"
   Check ($sh.Range("I$activeLast").Borders.Item(9).LineStyle -eq 1) "${m}월 I$activeLast bottom border intact"
+  foreach($edge in 7,8,9,11){
+   $kb=$sh.Range('K1:L1').Borders.Item($edge)
+   Check ($kb.LineStyle -eq 1 -and $kb.Weight -eq 2 -and $kb.Color -eq 0) "${m}월 K1:L1 thin black border edge=$edge"
+  }
+  Check ($sh.Range('L1').Borders.Item(10).LineStyle -eq 1 -and $sh.Range('L1').Borders.Item(10).Weight -eq -4138 -and $sh.Range('L1').Borders.Item(10).Color -eq 0) "${m}월 L1 right medium border intact"
   for($r=$last+1;$r -le $last+4;$r++){
    $ic=$sh.Cells.Item($r,9)
    Check ($ic.Interior.Pattern -eq -4142 -and $ic.Style.Name -eq 'Normal') "${m}월 I$r no style/fill bleed"
