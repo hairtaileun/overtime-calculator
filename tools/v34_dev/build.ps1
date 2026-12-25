@@ -1084,6 +1084,13 @@ End Sub
  # ============================================================================
  # 9. Update in-workbook manual (H4:K13 + E16:K59) for all 4 improvements
  # ============================================================================
+ # Align '처음 사용하기' bottom box H10:K15 flush with E15:G15 preset table
+ $s.Range('H10:K13').UnMerge()
+ $s.Range('H10:K15').Merge()
+ $s.Range('H10:K15').Borders.Item(9).LineStyle=1;$s.Range('H10:K15').Borders.Item(9).Weight=2;$s.Range('H10:K15').Borders.Item(9).Color=0xE3DCD7
+ $s.Range('H10:K15').Borders.Item(7).LineStyle=1;$s.Range('H10:K15').Borders.Item(7).Weight=2;$s.Range('H10:K15').Borders.Item(7).Color=0xE3DCD7
+ $s.Range('H10:K15').Borders.Item(10).LineStyle=1;$s.Range('H10:K15').Borders.Item(10).Weight=2;$s.Range('H10:K15').Borders.Item(10).Color=0xE3DCD7
+
  # Create section 8 (인사랑 가져오기) cleanly at E58:K59 by copying styles from E55:K56
  $s.Range('E55:K55').Copy()|Out-Null;$s.Range('E58:K58').PasteSpecial(-4122)|Out-Null
  $s.Range('E56:K56').Copy()|Out-Null;$s.Range('E59:K59').PasteSpecial(-4122)|Out-Null
@@ -1094,7 +1101,7 @@ End Sub
  $guideUpdates=@(
   @('H4','2. 현업 F2:F15 또는 비현업 G2:G15를 복사해 B1에 Ctrl+V로 붙여넣으세요(연도 유지 시 F3:F15·G3:G15 → B2).'),
   @('H8','4. B2:B14를 부서 기준에 맞게 조정하고 해당 월 시트에 출퇴근시간을 입력하세요.'),
-  @('H10','B2:B14 변경은 모든 월에 적용됩니다. B15:B17이 정상인지, B18이 사용할 연도인지 확인하세요.'),
+  @('H10','B2:B14 변경은 모든 월에 적용됩니다. B15:B17이 정상인지, B18이 사용할 연도인지 확인하세요. 인사랑 초과근무목록은 C2:C3 버튼으로 가져올 수 있습니다.'),
   @('E17','사용설명서 (v3.4 개발중)'),
   @('F19','새로 생성할 달력의 연도. 사용 중인 연도는 B18에서 확인합니다.'),
   @('F21','초근 인정 시간대(400·2000처럼 단축 입력 가능). 실제 출퇴근시간은 월별 시트에 입력합니다.'),
