@@ -6,8 +6,8 @@ from pathlib import Path
 
 P=Path("2027초과v3.3.xlsm")
 NS={"x":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-VBA_SHA="f167e2a03d074bc1875a41a0a2f8e21b31355df7ae367283c1a5a2e9923bd777"
-EXPECTED_SHA="6153cd96b937f8465fe91c3d893dacfc71fe3aca45ad1002c075ffaa2c66c0b5"
+VBA_SHA="a42ae5a22de6ea71f429c83d4df68900ea09a32461c32293b34732cba99b3ad6"
+EXPECTED_SHA="0a9e824e96e67c79cd49b692c45a430a04189e09c4d4f64b52a114dbff36dc5a"
 def need(x,msg):
     if not x: raise AssertionError(msg)
     print("V33_AUDIT_PASS",msg)
@@ -87,6 +87,7 @@ def main():
             for c in "ABCDEJK":
                 need(names.get(f"V33M{m}{c}")==f"INDEX('{m}월'!${c}:${c},2):INDEX('{m}월'!${c}:${c},{last})",f"fixed-physical-range-{m}-{c}")
         need(not any(n.startswith("xl/externalLinks/") for n in z.namelist()),"no-external-links")
+        need("_xlnm._FilterDatabase" not in names,"no-legacy-filter-name")
         styles=ET.fromstring(z.read("xl/styles.xml")); xfs=list(styles.find("x:cellXfs",NS)); borders=list(styles.find("x:borders",NS))
         def xf(c,default=0):return xfs[int(c.get("s",default))] if c is not None else xfs[default]
         def border(style):return borders[int(style.get("borderId","0"))]
@@ -125,6 +126,7 @@ def main():
             elif i==2:
                 need(any(n.startswith("xl/tables/table") for n in z.namelist()),"expandable-vendor-table")
                 need("SUMPRODUCT" in f("O2") and "IFERROR" in f("O2") and "V33Vendors" in f("O2"),"exact-literal-vendor")
+                need("INT(IFERROR(B2:N2*1,0))" in f("P2"),"ledger-balance-integer-guard")
                 vendors=[v(f"A{r}") for r in range(2,31) if v(f"A{r}")]
                 opts=[v(f"AA{r}") for r in range(2,2+len(vendors))]
                 need(vendors==opts and names.get("V33VendorOptions")==f"급량!$AA$2:$AA${len(vendors)+1}","compact-vendor-options")
