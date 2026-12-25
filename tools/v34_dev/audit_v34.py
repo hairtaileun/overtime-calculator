@@ -1,4 +1,4 @@
-"""Static OOXML integrity & formula consistency audit for 2027초과v3.4(개발중).xlsm (#1-#4)."""
+"""Static OOXML integrity & formula consistency audit for 2027초과v3.4.xlsm."""
 import hashlib
 import sys
 import zipfile
@@ -21,7 +21,7 @@ def need(cond: bool, label: str) -> None:
 
 
 def main() -> None:
-    path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("2027초과v3.4(개발중).xlsm")
+    path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("2027초과v3.4.xlsm")
     need(path.is_file(), "binary-exists")
     raw = path.read_bytes()
     file_sha = hashlib.sha256(raw).hexdigest()
