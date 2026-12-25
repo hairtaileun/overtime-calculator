@@ -202,6 +202,31 @@ try{
  Near $m8.Range('D31').Value2 (19/24) 'future plan 8/30 D preserved'
 
  # Verify non-field (B12=아니오) weekday 제외(분)-60 conversion (60->blank, 90->00:30) and holiday 그대로 (60->01:00)
+ # Also verify [버그-1] 현업 evening-only (18:00~22:00) & morning-only (06:00~09:00) clamping preserves 09:00~18:00 regular shift,
+ # and [UX-1] incomplete holiday duty (09:15~17:30) warning, and [UX-2] E-only row filled in fill mode!
+ $tmpEdge=Join-Path ([IO.Path]::GetTempPath()) ("insarang_edge_" + [Guid]::NewGuid().ToString('N') + ".xlsx")
+ $fwe=$xl.Workbooks.Add();$fse=$fwe.Worksheets.Item(1)
+ for($c=1;$c -le 30;$c++){$fse.Cells.Item(1,$c).Value2=$hdrs[$c-1]}
+ $edgeRows=@(
+  @('','1','2027-07-05','부서','직급','E1','테스터','01/01','정규','현업','평일','정산','처리','09:00','18:00','18:00','22:00','08:55','20:06','126','0','126','','','','','','','','오후만신청'),
+  @('','2','2027-07-06','부서','직급','E1','테스터','01/01','정규','현업','평일','정산','처리','09:00','18:00','06:00','09:00','06:30','18:05','150','0','150','','','','','','','','오전만신청'),
+  @('','3','2027-07-04','부서','직급','E1','테스터','01/01','정규','현업','휴일','정산','처리','09:00','18:00','09:00','18:00','09:15','17:30','495','0','0','','','','','','','','[휴일근무]미충족')
+ )
+ for($i=0;$i -lt $edgeRows.Count;$i++){for($c=1;$c -le 30;$c++){$fse.Cells.Item($i+2,$c).NumberFormat='@';$fse.Cells.Item($i+2,$c).Value2=$edgeRows[$i][$c-1]}}
+ $fwe.SaveAs($tmpEdge,51);$fwe.Close($false)
+ $m7=$wb.Worksheets.Item('7월')
+ $m7.Range('E6').Value2=0 # E-only 00:00 with blank C/D -> fill mode must STILL fill 7/05!
+ $sumEdge=[string]$xl.Run("'$($wb.Name)'!V34ImportInsarangCore",$tmpEdge,'','fill',$true,$true,$false)
+ Near $m7.Range('C6').Value2 (9/24) '[버그-1] 현업 오후만신청 C clamped to 09:00 (not 18:00)'
+ Near $m7.Range('D6').Value2 (1206/1440) '[버그-1] 현업 오후만신청 D=20:06'
+ Near $m7.Range('F6').Value2 (1/24) '[버그-1] 현업 오후만신청 F=1:00'
+ Near $m7.Range('C7').Value2 (6.5/24) '[버그-1] 현업 오전만신청 C=06:30'
+ Near $m7.Range('D7').Value2 (18/24) '[버그-1] 현업 오전만신청 D clamped to 18:00 (not 09:00)'
+ Near $m7.Range('F7').Value2 (1.5/24) '[버그-1] 현업 오전만신청 F=1:30'
+ Check ($m7.Range('F36').Value2 -eq 0) '[UX-1] incomplete holiday 09:15~17:30 excluded from 휴근'
+ Check ($sumEdge.Contains('휴일근무(09:00~18:00) 미충족으로 휴근 제외 1건 (7/4)')) "[UX-1] summary notes incomplete holiday ($sumEdge)"
+ Remove-Item -LiteralPath $tmpEdge -Force -ErrorAction SilentlyContinue
+
  $tmpNf=Join-Path ([IO.Path]::GetTempPath()) ("insarang_nf_" + [Guid]::NewGuid().ToString('N') + ".xlsx")
  $fw2=$xl.Workbooks.Add();$fs2=$fw2.Worksheets.Item(1)
  for($c=1;$c -le 30;$c++){$fs2.Cells.Item(1,$c).Value2=$hdrs[$c-1]}
@@ -255,10 +280,12 @@ try{
  Near $m2.Range('F30').Value2 (4/24) '2028 2/29 F30=4:00'
  Check ($m2.Range('G30').Value2 -eq 1 -and $m2.Range('H30').Value2 -eq 0) '2028 2/29 I30=오후제외'
 
- # 7. Zero text clipping across all non-empty cells in 설정!A1:K57
+ # 7. Zero text clipping across all non-empty cells in 설정!A1:K59 + verify updated H4/H8/H10/E56/E58
+ Check ([string]$cfg.Range('H4').Value2 -like '*F2:F15*' -and [string]$cfg.Range('H10').Value2 -like '*B15:B17*' -and [string]$cfg.Range('H10').Value2 -like '*B18*') '설정 H4/H10 updated to v3.4 cells'
+ Check ([string]$cfg.Range('E56').Value2 -like '*날짜 정렬*' -and [string]$cfg.Range('E58').Value2 -ceq '8. 인사랑 가져오기') '설정 E56 restored & E58 section 8 added'
  $probe=$xl.Workbooks.Add();$scratch=$probe.Worksheets.Item(1)
  $seen=New-Object 'System.Collections.Generic.HashSet[string]'
- for($row=1;$row -le 57;$row++){
+ for($row=1;$row -le 59;$row++){
   for($col=1;$col -le 11;$col++){
    $cell=$cfg.Cells.Item($row,$col).MergeArea.Cells.Item(1,1)
    $addr=$cell.Address($false,$false)

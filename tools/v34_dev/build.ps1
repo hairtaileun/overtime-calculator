@@ -952,6 +952,20 @@ End Sub
 '@ -replace "\r?\n","`r`n")
  $wSrc=Replace-Exact $wSrc $oldStatus $newStatus 'ThisWb V33RestoreSettingsStatus'
 
+ $oldResetSub=(@'
+Private Sub V33Reset(ByVal sh As Object, ByVal r As Long)
+    Dim f As String
+    f = "=IF($B" & r & "=""" & ChrW(&HD3C9) & ChrW(&HC77C) & """,TIME(1,0,0),0)"
+    If IsError(sh.Cells(r, 5).Formula) Then
+        sh.Cells(r, 5).Formula = f
+    ElseIf CStr(sh.Cells(r, 5).Formula) <> f Then
+        sh.Cells(r, 5).Formula = f
+    End If
+End Sub
+'@ -replace "\r?\n","`r`n")
+ $wSrc=Replace-Exact $wSrc $oldResetSub '' 'ThisWb remove dead V33Reset'
+ $wSrc=$wSrc.Replace("    For Each c In hit.Cells`r`n        If c.Column = 2 Then Set touched = Application.Union(touched, sh.Cells(c.Row, 5))`r`n    Next c`r`n",'')
+
  $normHelper=(@'
 
 Private Function V34NormalizeTime(ByVal c As Range, ByVal allowMinOnly As Boolean) As Boolean
@@ -1068,13 +1082,24 @@ End Sub
  }
 
  # ============================================================================
- # 9. Update in-workbook manual (shifted +2 rows: E16:K57) for all 4 improvements
+ # 9. Update in-workbook manual (H4:K13 + E16:K59) for all 4 improvements
  # ============================================================================
+ # Create section 8 (인사랑 가져오기) cleanly at E58:K59 by copying styles from E55:K56
+ $s.Range('E55:K55').Copy()|Out-Null;$s.Range('E58:K58').PasteSpecial(-4122)|Out-Null
+ $s.Range('E56:K56').Copy()|Out-Null;$s.Range('E59:K59').PasteSpecial(-4122)|Out-Null
+ $xl.GetType().InvokeMember('CutCopyMode','SetProperty',$null,$xl,@($false))|Out-Null
+ $s.Rows.Item(58).RowHeight=22.5
+ $s.Rows.Item(59).RowHeight=42
+
  $guideUpdates=@(
+  @('H4','2. 현업 F2:F15 또는 비현업 G2:G15를 복사해 B1에 Ctrl+V로 붙여넣으세요(연도 유지 시 F3:F15·G3:G15 → B2).'),
+  @('H8','4. B2:B14를 부서 기준에 맞게 조정하고 해당 월 시트에 출퇴근시간을 입력하세요.'),
+  @('H10','B2:B14 변경은 모든 월에 적용됩니다. B15:B17이 정상인지, B18이 사용할 연도인지 확인하세요.'),
   @('E17','사용설명서 (v3.4 개발중)'),
   @('F19','새로 생성할 달력의 연도. 사용 중인 연도는 B18에서 확인합니다.'),
+  @('F21','초근 인정 시간대(400·2000처럼 단축 입력 가능). 실제 출퇴근시간은 월별 시트에 입력합니다.'),
   @('E24','분기·현업·급량기준 (B8:B14)'),
-  @('F24','B8·B9 분기상한(B10·B11 예일 때 적용, 자체 관리용). B12 예는 현업, 아니오는 비현업(월 정액분 10시간 포함). B13·B14는 평일 오전/오후 급량 기준시각(기본 08:00·19:00)입니다.'),
+  @('F24','B8·B9 분기상한(B10·B11 예일 때 적용, 자체 관리용). B12 예는 현업, 아니오는 비현업(월 정액분 10시간 포함). B13·B14는 평일 오전/오후 급량 기준시각(800·1900 단축 입력 가능)입니다.'),
   @('F27','06:00·20:00처럼 입력하거나 600·0830·1930처럼 숫자 3~4자리로 단축 입력하면 자동 변환됩니다(00:00~23:59, 자정 이후 익일 퇴근 미지원).'),
   @('E28','E 추가제외'),
   @('F28','평일 기본 1시간 공제는 자동 적용되므로 평소에는 비워 둡니다. 평일 추가 외출(30→00:30)이나 휴일 식사(100→01:00)가 있을 때만 입력하세요. Delete로 지울 수 있습니다.'),
@@ -1090,7 +1115,9 @@ End Sub
   @('E49','사용할 때마다 해당 월 K열에서 사용처를 선택하고 L열에 금액을 입력하세요. 급량 시트 O열 사용액과 P열 잔여액을 확인합니다. 예: 신청 50,000원, 사용 7,000원이면 잔여 43,000원(이월금 없음).'),
   @('E52','기존 파일을 별도로 저장하고 B1에 새 연도를 입력한 뒤 재생성을 누르세요. B1만 바꾸면 기존 B18 연도의 달력과 기록이 유지됩니다. 연도를 유지하려면 F3:F15 또는 G3:G15를 B2에 붙여넣으세요.'),
   @('E53','재생성 경고에서 예를 누르면 모든 월의 출퇴근·추가제외·급량조정·비고·급량 사용 및 장부 금액·비고가 초기화됩니다. 휴일 구분은 기본값으로 복원되고 사용처와 B2:B14 설정은 유지됩니다. 아니오는 기존 기록을 유지합니다.'),
-  @('E56','인사랑 가져오기: C2:C3 버튼으로 초과근무목록(.xls/.xlsx)을 선택하면 확인·정산(결재진행·완료·처리) 건을 추출해 변경 내역 전체를 미리보기로 보여준 뒤 확인 시 C·D·E(환산분)·B를 반영합니다(급량조정·비고·급량사용 유지).')
+  @('E56','입력 오류 창이 뜨면 안내에 따라 다시 입력하세요. 값 삭제는 Delete 키를 사용합니다. 월별 날짜 정렬, 행 삽입·삭제, 잘라내기, 수식 변경은 하지 않습니다.'),
+  @('E58','8. 인사랑 가져오기'),
+  @('E59','설정 시트 C2:C3의 인사랑 가져오기 버튼으로 초과근무목록(.xls/.xlsx)을 선택하면 확인·정산(결재진행·완료·처리) 건의 변경 내역 전체를 미리보기로 보여준 뒤 확인 시 B·C·D·E(환산분)를 반영합니다(급량조정·비고·급량사용 유지).')
  )
  foreach($entry in $guideUpdates){SetText $s $entry[0] $entry[1]}
  # Update example table H38:H41 (shifted +2 rows from H36:H39)
