@@ -6,7 +6,8 @@ Option Explicit
 ' - 자료구분 중복 제거: 정산 > 확인 우선, 사전/반려/취소 제외
 ' - 신청시간 클램핑(기본 ON): MAX(실제출근, 신청출근) ~ MIN(실제퇴근, 신청퇴근)
 ' - [휴일근무] 자동 구분, 평일 1시간 공제는 v3.4 수식이 자동 적용
-' - 비고(J열) 및 급량사용(K:L열)은 건드리지 않음
+' - 기존 추가제외(E)·급량조정(I)·비고(J)·급량사용(K:L)은 절대 덮어쓰거나 지우지 않음
+'   (단, E가 비어 있고 인사랑 제외(분)>0인 경우에만 추가제외 자동 채움)
 '==============================================================================
 
 Public Sub SetupImportButton()
@@ -113,7 +114,7 @@ Public Sub ImportInsarangInteractive()
     If hasExisting Then
         resp = MsgBox( _
             "대상 월에 이미 입력된 출퇴근 기록이 있습니다." & vbCrLf & _
-            "- 예(Yes): 기존 출퇴근·추가제외 덮어쓰기 (비고·급량사용 유지)" & vbCrLf & _
+            "- 예(Yes): 기존 출퇴근(C·D) 덮어쓰기 (추가제외·급량조정·비고·급량사용 유지)" & vbCrLf & _
             "- 아니오(No): 빈 날짜만 채우기" & vbCrLf & _
             "- 취소(Cancel): 가져오기 중단", _
             vbYesNoCancel + vbQuestion + vbDefaultButton2, "인사랑 가져오기 - 기존 기록 확인")
@@ -458,7 +459,7 @@ Private Function V34ImportInsarangArray( _
     Dim exclMin As Long, isHol As Boolean
     Dim skippedPre As Long, skippedRej As Long, skippedZero As Long
     Dim skippedLeap As Long, skippedExisting As Long, skippedClamped As Long
-    Dim weekdayCount As Long, holidayCount As Long, exclCount As Long
+    Dim weekdayCount As Long, holidayCount As Long, exclCount As Long, exclKeptCount As Long, exclKeptDates As String
     Dim clampedCount As Long, clampedDates As String
     Dim afterEndCount As Long, holSyncedCount As Long
     Dim fieldMismatch As Boolean
@@ -642,14 +643,22 @@ NextRow:
 
         sh.Cells(targetRow, 3).Value2 = finalIn
         sh.Cells(targetRow, 4).Value2 = finalOut
+        ' Preserve existing E(추가제외) & I(급량조정) & J(비고) & K:L(급량사용/금액).
+        ' Only fill E when it is currently blank and Insarang has 제외(분) > 0.
         If exclMin > 0 And exclMin < 1440 Then
-            sh.Cells(targetRow, 5).Value2 = CDbl(TimeSerial(exclMin \ 60, exclMin Mod 60, 0))
-            exclCount = exclCount + 1
-        Else
-            sh.Cells(targetRow, 5).ClearContents
+            If IsEmpty(sh.Cells(targetRow, 5).Value2) Then
+                sh.Cells(targetRow, 5).Value2 = CDbl(TimeSerial(exclMin \ 60, exclMin Mod 60, 0))
+                exclCount = exclCount + 1
+            Else
+                If Abs(CDbl(sh.Cells(targetRow, 5).Value2) - CDbl(TimeSerial(exclMin \ 60, exclMin Mod 60, 0))) > 0.0000001 Then
+                    exclKeptCount = exclKeptCount + 1
+                    If exclKeptCount <= 5 Then
+                        If Len(exclKeptDates) > 0 Then exclKeptDates = exclKeptDates & ", "
+                        exclKeptDates = exclKeptDates & CStr(m) & "/" & CStr(CLng(rec(2)))
+                    End If
+                End If
+            End If
         End If
-        ' Clear 급량조정(I) on overwritten row; NEVER touch 비고(J) or 급량사용(K:L)
-        sh.Cells(targetRow, 9).ClearContents
 
         If isHol Then
             holidayCount = holidayCount + 1
@@ -680,7 +689,10 @@ NextRec:
         summary = summary & vbCrLf & "- 신청시간 범위 보정(클램핑): " & CStr(clampedCount) & "건 (" & clampedDates & IIf(clampedCount > 5, " 외", "") & ")"
     End If
     If exclCount > 0 Then
-        summary = summary & vbCrLf & "- 추가제외 반영: " & CStr(exclCount) & "건 (평일 기본 1시간은 수식 자동 공제)"
+        summary = summary & vbCrLf & "- 추가제외 채움(빈 칸): " & CStr(exclCount) & "건 (평일 기본 1시간은 수식 자동 공제)"
+    End If
+    If exclKeptCount > 0 Then
+        summary = summary & vbCrLf & "- 참고: 기존 추가제외(E열) 유지 " & CStr(exclKeptCount) & "건 (" & exclKeptDates & IIf(exclKeptCount > 5, " 외", "") & " - 인사랑 제외분과 다름)"
     End If
     If holSyncedCount > 0 Then
         summary = summary & vbCrLf & "- 휴일구분 동기화: " & CStr(holSyncedCount) & "건"
@@ -695,7 +707,7 @@ NextRec:
         If skippedClamped > 0 Then summary = summary & ", 신청범위 외 " & CStr(skippedClamped) & "건"
         If skippedLeap > 0 Then summary = summary & ", 윤년/날짜불일치 " & CStr(skippedLeap) & "건"
     End If
-    summary = summary & vbCrLf & "- 비고(J열) 및 급량사용(K:L열)은 기존 상태를 유지했습니다."
+    summary = summary & vbCrLf & "- 기존 추가제외(E)·급량조정(I)·비고(J)·급량사용(K:L)은 유지했습니다."
     If fieldMismatch Then
         summary = summary & vbCrLf & "※ 안내: 파일의 현업여부가 현재 설정!B12와 다릅니다. 설정 시트를 확인하세요."
     End If

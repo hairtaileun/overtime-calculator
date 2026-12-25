@@ -157,20 +157,27 @@ try{
  }
  $fw.SaveAs($tmpIns,51);$fw.Close($false)
 
- # Put an existing user memo in 8월!J19 (2027-08-18 비고) to verify 비고 is NEVER overwritten!
- $m8.Range('J19').Value2='기존메모유지'
+ # Put pre-existing E(추가제외), I(급량조정), J(비고) on 8/18 (where Insarang has 제외=0) to verify ALL THREE are preserved on overwrite!
+ $m8.Range('E19').Value2=15;$m8.Range('I19').Value2='오후제외';$m8.Range('J19').Value2='기존메모유지'
  $sum=[string]$xl.Run("'$($wb.Name)'!V34ImportInsarangCore",$tmpIns,'EMP001|테스터A','overwrite',$true,$true,$false)
  Check ($sum.Contains('평일 반영: 2건') -and $sum.Contains('휴일 반영: 1건')) "insarang summary counts ($sum)"
  Check ($sum.Contains('신청시간 범위 보정(클램핑): 1건 (8/18)')) "insarang summary clamped ($sum)"
  Check ($m8.Range('F36').Value2 -eq 1) 'insarang 8/1 holiday duty=1'
  Near $m8.Range('C19').Value2 (9/24) 'insarang 8/18 C clamped to 09:00'
  Near $m8.Range('D19').Value2 (1206/1440) 'insarang 8/18 D=20:06'
- Near $m8.Range('F19').Value2 (1/24) 'insarang 8/18 F=1:00'
- Check ($m8.Range('G19').Value2 -eq 0 -and $m8.Range('H19').Value2 -eq 1) 'insarang 8/18 G=0, H=1'
+ Near $m8.Range('E19').Value2 (15/1440) 'insarang preserved existing E19=00:15'
+ Check ([string]$m8.Range('I19').Value2 -ceq '오후제외') 'insarang preserved existing I19=오후제외'
+ Near $m8.Range('F19').Value2 (45/1440) 'insarang 8/18 F=0:45 with preserved E19=00:15'
+ Check ($m8.Range('G19').Value2 -eq 0 -and $m8.Range('H19').Value2 -eq 0) 'insarang 8/18 G=0, H=0 with preserved I19=오후제외'
  Check ([string]$m8.Range('J19').Value2 -ceq '기존메모유지') 'insarang preserved J19 비고'
  Check ($null -eq $m8.Range('J2').Value2 -and $null -eq $m8.Range('J20').Value2) 'insarang left J2/J20 blank'
- Near $m8.Range('E20').Value2 (30/1440) 'insarang 8/19 E=00:30'
+ Near $m8.Range('E20').Value2 (30/1440) 'insarang filled blank E20=00:30 from 제외(분)=30'
  Near $m8.Range('F20').Value2 (3.5/24) 'insarang 8/19 F=3:30'
+ # Re-import with existing E20=00:45 (different from Insarang 제외=30) -> must keep 00:45 and note in summary!
+ $m8.Range('E20').Value2=45
+ $sumKeep=[string]$xl.Run("'$($wb.Name)'!V34ImportInsarangCore",$tmpIns,'EMP001|테스터A','overwrite',$true,$true,$false)
+ Near $m8.Range('E20').Value2 (45/1440) 'insarang kept existing E20=00:45 even when Insarang excl=30'
+ Check ($sumKeep.Contains('기존 추가제외(E열) 유지 1건 (8/19')) "insarang noted kept E20 ($sumKeep)"
  Check ($null -eq $m8.Range('C21').Value2) 'insarang skipped rejected 8/20'
  Check ($null -eq $m8.Range('C24').Value2) 'insarang filtered out EMP002 8/23'
 
