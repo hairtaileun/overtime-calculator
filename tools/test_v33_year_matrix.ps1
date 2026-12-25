@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+﻿#Requires -Version 7.0
 # Independent minute-level integer model. Read-only Excel COM, never save test data.
 param([Parameter(Mandatory)][string]$Workbook,[Parameter(Mandatory)][string]$ExpectedSha256)
 $ErrorActionPreference='Stop';$path=(Resolve-Path -LiteralPath $Workbook).Path
@@ -74,6 +74,7 @@ try{
     Near (MatrixAt $vals ($d-1) 2) $h "scenario $scenarios month $m day $d evening"
     $rawH+=$f;$rawM+=$g+$h
    }
+   if($field -eq '아니오'){$rawH+=600}
    $limH=67*60;if($hourOn -eq '예'){$limH=[Math]::Min($limH,[Math]::Max(0,177*60-$qh))}
    $limM=$mealCap;if($mealOn -eq '예'){$limM=[Math]::Min($limM,[Math]::Max(0,60-$qm))}
    $acH=[Math]::Min($rawH,$limH);$acM=[Math]::Min($rawM,$limM);$qh+=$acH;$qm+=$acM;$qEventH+=[Math]::Min($rawH,67*60);$qEventM+=[Math]::Min($rawM,$mealCap)

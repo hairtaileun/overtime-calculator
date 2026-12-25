@@ -6,8 +6,8 @@ from pathlib import Path
 
 P=Path("2027초과v3.3.xlsm")
 NS={"x":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-VBA_SHA="c4d0d39cba80c38f7a066e83d965d6127867c05460d2b588501e32e93cb5954a"
-EXPECTED_SHA="3a277cae309ba6ede67d29a642090968e8c49fb73f48a272ec40e01706098b10"
+VBA_SHA="44fdcc917d251abdd9e6ab4e90a74c5529317a897b07f6d57ba1beccbe088f2a"
+EXPECTED_SHA="d07fee66a78e89414f1665a09f25a1605cb7c92b11f63881f5708f049ac9e26a"
 def need(x,msg):
     if not x: raise AssertionError(msg)
     print("V33_AUDIT_PASS",msg)
@@ -161,6 +161,7 @@ def main():
                     need(v(f"B{r}")==("휴일" if holiday else "평일"),f"calendar-{m}-{r}")
                     count+=holiday;days+=1
                 need("설정!$B$14" in f(f"H{last+1}") and "설정!$B$15" in f("M1"),f"independent-settings-{m}")
+                need(f(f"F{last+1}")==f'SUM(F2:F{last})+IF(AND(설정!$B$13="정상",설정!$B$12="아니오"),TIME(10,0,0),0)',f"nonfield-fixed-10h-{m}")
         need(days==365 and count==119,"calendar-365-days-119-holidays")
     print("V33_AUDIT_RESULT",hashlib.sha256(P.read_bytes()).hexdigest(),P.stat().st_size)
 if __name__=="__main__":main()
