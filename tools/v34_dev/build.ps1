@@ -10,8 +10,8 @@ function Build-F-Formula([int]$m){
  $bad="OR($a="""",COUNT($a)<>1,$a<>INT($a),YEAR($a)<>V33GeneratedYear,MONTH($a)<>$m,AND($b<>""평일"",$b<>""휴일""),AND($c<>"""",OR(COUNT($c)<>1,$c<0,$c>=1,ABS($c*1440-ROUND($c*1440,0))>=0.0000001)),AND($d<>"""",OR(COUNT($d)<>1,$d<0,$d>=1,ABS($d*1440-ROUND($d*1440,0))>=0.0000001)),AND($c<>"""",$d<>"""",$d<=$c),AND($e<>"""",OR(COUNT($e)<>1,$e<0,$e>=1,ABS($e*1440-ROUND($e*1440,0))>=0.0000001)))"
  $holNet="ROUND((MIN($d,설정!`$B`$5)-MAX($c,설정!`$B`$4)-$ex)*1440,0)"
  $hol="IF(설정!`$B`$6=""아니오"",MIN(설정!`$B`$2*60,MAX(0,IF(AND(설정!`$B`$12=""아니오"",$holNet<60),0,$holNet)))/1440,0)"
- $am="MAX(0,ROUND((MIN($d,설정!`$B`$5,TIME(9,0,0))-MAX($c,설정!`$B`$4))*1440,0))"
- $pm="MAX(0,ROUND((MIN($d,설정!`$B`$5)-MAX($c,설정!`$B`$4,TIME(18,0,0)))*1440,0))"
+ $am="MAX(0,ROUND((MIN($d,설정!`$B`$5,설정!`$B`$13+TIME(1,0,0))-MAX($c,설정!`$B`$4))*1440,0))"
+ $pm="MAX(0,ROUND((MIN($d,설정!`$B`$5)-MAX($c,설정!`$B`$4,설정!`$B`$14-TIME(1,0,0)))*1440,0))"
  $amOk="AND($am>=60,ROUND(MAX($c,설정!`$B`$4)*1440,0)<=ROUND(설정!`$B`$13*1440,0)-IF(설정!`$B`$15,1,0))"
  $pmOk="AND($pm>=60,ROUND(MIN($d,설정!`$B`$5)*1440,0)>=ROUND(설정!`$B`$14*1440,0)+IF(설정!`$B`$15,1,0))"
  $nonField="MAX(0,IF($amOk,$am+$pm,IF($pmOk,$pm,0))-60-ROUND($ex*1440,0))"
@@ -34,7 +34,7 @@ function Build-H-Formula([int]$m){
 function Build-Duty-Formula([int]$m){
  $a="V33M${m}A";$b="V33M${m}B";$c="V33M${m}C";$d="V33M${m}D";$e="V33M${m}E"
  $eOk="(($e="""")+(($e<>"""")*IFERROR(($e*1=$e)*($e>=0)*($e<1)*(ABS($e*1440-ROUND($e*1440,0))<0.0000001),0)))"
- return "=IF(설정!`$B`$6<>""예"","""",IF(설정!`$B`$16<>""정상"",""설정 오류"",SUMPRODUCT(IFERROR(($a>0)*($a*1=$a)*(INT($a)=$a)*(YEAR($a)=V33GeneratedYear)*(MONTH($a)=$m)*($b=""휴일"")*($c<>"""")*($c*1=$c)*($c>=0)*($c<1)*(ABS($c*1440-ROUND($c*1440,0))<0.0000001)*($c<=TIME(9,0,0))*($d<>"""")*($d*1=$d)*($d>=TIME(18,0,0))*($d<1)*(ABS($d*1440-ROUND($d*1440,0))<0.0000001)*$eOk,0))))"
+ return "=IF(설정!`$B`$6<>""예"","""",IF(설정!`$B`$16<>""정상"",""설정 오류"",SUMPRODUCT(IFERROR(($a>0)*($a*1=$a)*(INT($a)=$a)*(YEAR($a)=V33GeneratedYear)*(MONTH($a)=$m)*($b=""휴일"")*($c<>"""")*($c*1=$c)*($c>=0)*($c<1)*(ABS($c*1440-ROUND($c*1440,0))<0.0000001)*($c<=설정!`$B`$13+TIME(1,0,0)+0.0000001)*($d<>"""")*($d*1=$d)*($d>=설정!`$B`$14-TIME(1,0,0)-0.0000001)*($d<1)*(ABS($d*1440-ROUND($d*1440,0))<0.0000001)*$eOk,0))))"
 }
 function Vba-String-Expr([string]$s,[int]$chunk=180){
  $parts=@()
@@ -78,9 +78,9 @@ try {
  $s.Range('E14').Value2='오전초과 기준시각';$s.Range('F14').Value2=(8/24);$s.Range('G14').Value2=(8/24)
  $s.Range('E15').Value2='오후초과 기준시각';$s.Range('F15').Value2=(19/24);$s.Range('G15').Value2=(19/24)
  $s.Range('E16').Value2='보수적 기준시각';$s.Range('F16').Value2=$true;$s.Range('G16').Value2=$true
- # Ensure B16:B19 status formulas match exactly (B16 & B17 both check B13/B14/B15!)
- $s.Range('B16').Formula='=IFERROR(IF(AND(COUNT(B1,B2,B4,B5,B13,B14,B19)=7,B19=V33GeneratedYear,B1=INT(B1),B1>=1901,B1<=9998,B2>=0,B2<=24,B2=INT(B2),B4>=0,B4<B5,B5<1,ABS(B4*1440-ROUND(B4*1440,0))<0.0000001,ABS(B5*1440-ROUND(B5*1440,0))<0.0000001,B13>=0,B13<B14,B14<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001,OR(B6="예",B6="아니오"),OR(B12="예",B12="아니오"),ISLOGICAL(B15)),"정상","설정 오류"),"설정 오류")'
- $s.Range('B17').Formula='=IFERROR(IF(AND(COUNT(B7,B13,B14)=3,B7>=0,B7=INT(B7),B13>=0,B13<B14,B14<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001,ISLOGICAL(B15),IF(B10="아니오",TRUE,IF(B10="예",AND(COUNT(B9)=1,B9>=0,B9=INT(B9)),FALSE))),"정상","설정 오류"),"설정 오류")'
+ # Ensure B16:B19 status formulas match exactly (B16 & B17 both check B13/B14 2h gap + B15!)
+ $s.Range('B16').Formula='=IFERROR(IF(AND(COUNT(B1,B2,B4,B5,B13,B14,B19)=7,B19=V33GeneratedYear,B1=INT(B1),B1>=1901,B1<=9998,B2>=0,B2<=24,B2=INT(B2),B4>=0,B4<B5,B5<1,ABS(B4*1440-ROUND(B4*1440,0))<0.0000001,ABS(B5*1440-ROUND(B5*1440,0))<0.0000001,B13>=0,B14<1,ROUND((B14-B13)*1440,0)>=120,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001,OR(B6="예",B6="아니오"),OR(B12="예",B12="아니오"),ISLOGICAL(B15)),"정상","설정 오류"),"설정 오류")'
+ $s.Range('B17').Formula='=IFERROR(IF(AND(COUNT(B7,B13,B14)=3,B7>=0,B7=INT(B7),B13>=0,B14<1,ROUND((B14-B13)*1440,0)>=120,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001,ISLOGICAL(B15),IF(B10="아니오",TRUE,IF(B10="예",AND(COUNT(B9)=1,B9>=0,B9=INT(B9)),FALSE))),"정상","설정 오류"),"설정 오류")'
  $s.Range('B18').Formula='=IFERROR(IF(AND(COUNT(B3)=1,B3>=0,B3<=744,B3=INT(B3),IF(B11="아니오",TRUE,IF(B11="예",AND(COUNT(B8)=1,B8>=0,B8<=2208,B8=INT(B8)),FALSE))),"정상","설정 오류"),"설정 오류")'
  $s.Range('B19').Formula='=V33GeneratedYear'
 
@@ -301,8 +301,8 @@ Public Sub V33SettingsPresentation(ByVal sh As Worksheet)
     V33DV sh.Range("B8"), xlValidateWholeNumber, "0", "0~2208 정수 시간으로 입력하세요.", False, 2208
     V33DV sh.Range("B9"), xlValidateWholeNumber, "0", "0 이상의 정수를 입력하세요.", False, 2147483647
     V33DV sh.Range("B10:B12"), xlValidateList, "예,아니오", "예 또는 아니오를 선택하세요.", False
-    V33DV sh.Range("B13"), xlValidateCustom, "=IFERROR(AND(COUNT(B13)=1,OR(AND(B13>=0,B13<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001),AND(B13=INT(B13),B13>=100,B13<=2359,MOD(B13,100)<60)),IF(B13<1,B13*1440,INT(B13/100)*60+MOD(B13,100))<B14*1440),FALSE)", "오후초과 기준시각보다 이른 HH:MM 또는 800처럼 입력하세요.", False
-    V33DV sh.Range("B14"), xlValidateCustom, "=IFERROR(AND(COUNT(B14)=1,OR(AND(B14>=0,B14<1,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001),AND(B14=INT(B14),B14>=100,B14<=2359,MOD(B14,100)<60)),IF(B14<1,B14*1440,INT(B14/100)*60+MOD(B14,100))>B13*1440),FALSE)", "오전초과 기준시각보다 늦은 HH:MM 또는 1900처럼 입력하세요.", False
+    V33DV sh.Range("B13"), xlValidateCustom, "=IFERROR(AND(COUNT(B13)=1,OR(AND(B13>=0,B13<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001),AND(B13=INT(B13),B13>=100,B13<=2359,MOD(B13,100)<60)),IF(B13<1,ROUND(B13*1440,0),INT(B13/100)*60+MOD(B13,100))<=ROUND(B14*1440,0)-120),FALSE)", "오후초과 기준시각보다 최소 2시간 이른 HH:MM 또는 800처럼 입력하세요.", False
+    V33DV sh.Range("B14"), xlValidateCustom, "=IFERROR(AND(COUNT(B14)=1,OR(AND(B14>=0,B14<1,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001),AND(B14=INT(B14),B14>=100,B14<=2359,MOD(B14,100)<60)),IF(B14<1,ROUND(B14*1440,0),INT(B14/100)*60+MOD(B14,100))>=ROUND(B13*1440,0)+120),FALSE)", "오전초과 기준시각보다 최소 2시간 늦은 HH:MM 또는 1900처럼 입력하세요.", False
     V33DV sh.Range("B15"), xlValidateCustom, "=ISLOGICAL(B15)", "보수적 기준시각은 체크박스(TRUE/FALSE)만 허용됩니다.", False
 End Sub
 '@ -replace "\r?\n","`r`n")
@@ -679,8 +679,8 @@ End Function
             Case 10: f = "예,아니오": blank = False
             Case 11: f = "예,아니오": blank = False
             Case 12: f = "예,아니오": blank = False
-            Case 13: f = "=IFERROR(AND(COUNT(B13)=1,OR(AND(B13>=0,B13<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001),AND(B13=INT(B13),B13>=100,B13<=2359,MOD(B13,100)<60)),IF(B13<1,B13*1440,INT(B13/100)*60+MOD(B13,100))<B14*1440),FALSE)": blank = False
-            Case 14: f = "=IFERROR(AND(COUNT(B14)=1,OR(AND(B14>=0,B14<1,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001),AND(B14=INT(B14),B14>=100,B14<=2359,MOD(B14,100)<60)),IF(B14<1,B14*1440,INT(B14/100)*60+MOD(B14,100))>B13*1440),FALSE)": blank = False
+            Case 13: f = "=IFERROR(AND(COUNT(B13)=1,OR(AND(B13>=0,B13<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001),AND(B13=INT(B13),B13>=100,B13<=2359,MOD(B13,100)<60)),IF(B13<1,ROUND(B13*1440,0),INT(B13/100)*60+MOD(B13,100))<=ROUND(B14*1440,0)-120),FALSE)": blank = False
+            Case 14: f = "=IFERROR(AND(COUNT(B14)=1,OR(AND(B14>=0,B14<1,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001),AND(B14=INT(B14),B14>=100,B14<=2359,MOD(B14,100)<60)),IF(B14<1,ROUND(B14*1440,0),INT(B14/100)*60+MOD(B14,100))>=ROUND(B13*1440,0)+120),FALSE)": blank = False
             Case 15: f = "=ISLOGICAL(B15)": blank = False
         End Select
     ElseIf c.Worksheet.name = "급량" Then
@@ -728,7 +728,7 @@ End Function
         End Select
     Next r
     If Not V33Minute(sh.Range("B13").Value2) Or Not V33Minute(sh.Range("B14").Value2) Then V33CheckSettings = "오전·오후 초과 기준시각은 HH:MM 또는 800·1900처럼 입력하세요.": Exit Function
-    If sh.Range("B13").Value2 >= sh.Range("B14").Value2 Then V33CheckSettings = "오후초과 기준시각은 오전초과 기준시각보다 늦어야 합니다.": Exit Function
+    If Round((CDbl(sh.Range("B14").Value2) - CDbl(sh.Range("B13").Value2)) * 1440, 0) < 120 Then V33CheckSettings = "오후초과 기준시각은 오전초과 기준시각보다 최소 2시간 늦어야 합니다.": Exit Function
     If VarType(sh.Range("B15").Value2) <> vbBoolean Then V33CheckSettings = "보수적 기준시각은 체크박스(TRUE/FALSE)만 허용됩니다.": Exit Function
 End Function
 '@ -replace "\r?\n","`r`n")
@@ -926,6 +926,76 @@ End Function
 '@ -replace "\r?\n","`r`n")
  $wSrc=Replace-Exact $wSrc $oldMonLoop $newMonLoop 'ThisWb month loop'
 
+ $oldHolClamp=(@'
+        If V33Text(Me.Worksheets("설정").Range("B6").Value2) = "예" Then
+            For Each c In hit.Cells
+                If c.Column = 3 Or c.Column = 4 Then
+                    If V33Text(sh.Cells(c.Row, 2).Value2) = "휴일" And V33Minute(c.Value2) Then
+                        If c.Column = 3 Then
+                            If Round(CDbl(c.Value2) * 1440, 0) > 540 Then
+                                c.Value2 = CDbl(TimeSerial(9, 0, 0))
+                                corrected = corrected + 1
+                                If corrected <= 6 Then correctedCells = correctedCells & " " & c.Address(False, False)
+                            End If
+                        Else
+                            If Round(CDbl(c.Value2) * 1440, 0) < 1080 Then
+                                c.Value2 = CDbl(TimeSerial(18, 0, 0))
+                                corrected = corrected + 1
+                                If corrected <= 6 Then correctedCells = correctedCells & " " & c.Address(False, False)
+                            End If
+                        End If
+                    End If
+                End If
+            Next c
+        End If
+        V33CaptureMonthInputs sh, hit
+        V33CheckAppearance sh, hit
+    End If
+    Application.EnableEvents = prior
+    If corrected > 0 And Application.Visible Then
+        MsgBox "휴일근무수당은 09:00~18:00 전체 근무가 필요합니다. 해당 입력값을 09:00 또는 18:00으로 보정했습니다. 실제 근무가 부족한 날은 지급 대상이 아닙니다." & vbCrLf & "보정: " & sh.name & correctedCells & " (" & corrected & "개 셀)", vbExclamation + vbOKOnly, "휴일근무시간 확인"
+    End If
+'@ -replace "\r?\n","`r`n")
+ $newHolClamp=(@'
+        Dim regStartMin As Long, regEndMin As Long, regStartT As Double, regEndT As Double
+        regStartMin = 540: regEndMin = 1080
+        If V33Minute(Me.Worksheets("설정").Range("B13").Value2) And V33Minute(Me.Worksheets("설정").Range("B14").Value2) Then
+            regStartMin = CLng(Round(CDbl(Me.Worksheets("설정").Range("B13").Value2) * 1440, 0)) + 60
+            regEndMin = CLng(Round(CDbl(Me.Worksheets("설정").Range("B14").Value2) * 1440, 0)) - 60
+        End If
+        regStartT = CDbl(TimeSerial(regStartMin \ 60, regStartMin Mod 60, 0))
+        regEndT = CDbl(TimeSerial(regEndMin \ 60, regEndMin Mod 60, 0))
+        If V33Text(Me.Worksheets("설정").Range("B6").Value2) = "예" Then
+            For Each c In hit.Cells
+                If c.Column = 3 Or c.Column = 4 Then
+                    If V33Text(sh.Cells(c.Row, 2).Value2) = "휴일" And V33Minute(c.Value2) Then
+                        If c.Column = 3 Then
+                            If Round(CDbl(c.Value2) * 1440, 0) > regStartMin Then
+                                c.Value2 = regStartT
+                                corrected = corrected + 1
+                                If corrected <= 6 Then correctedCells = correctedCells & " " & c.Address(False, False)
+                            End If
+                        Else
+                            If Round(CDbl(c.Value2) * 1440, 0) < regEndMin Then
+                                c.Value2 = regEndT
+                                corrected = corrected + 1
+                                If corrected <= 6 Then correctedCells = correctedCells & " " & c.Address(False, False)
+                            End If
+                        End If
+                    End If
+                End If
+            Next c
+        End If
+        V33CaptureMonthInputs sh, hit
+        V33CheckAppearance sh, hit
+    End If
+    Application.EnableEvents = prior
+    If corrected > 0 And Application.Visible Then
+        MsgBox "휴일근무수당은 " & Format$(regStartT, "hh:mm") & "~" & Format$(regEndT, "hh:mm") & " 전체 근무가 필요합니다. 해당 입력값을 " & Format$(regStartT, "hh:mm") & " 또는 " & Format$(regEndT, "hh:mm") & "으로 보정했습니다. 실제 근무가 부족한 날은 지급 대상이 아닙니다." & vbCrLf & "보정: " & sh.name & correctedCells & " (" & corrected & "개 셀)", vbExclamation + vbOKOnly, "휴일근무시간 확인"
+    End If
+'@ -replace "\r?\n","`r`n")
+ $wSrc=Replace-Exact $wSrc $oldHolClamp $newHolClamp 'ThisWb dynamic holiday duty clamp'
+
  $wSrc=Replace-Exact $wSrc 'sh.Range("A2:K" & V33FixedLast(m)).Formula2 = v33MonthStates(sh.name)' 'sh.Range("A2:L" & V33FixedLast(m)).Formula2 = v33MonthStates(sh.name)' 'ThisWb restore fixed cal'
  $wSrc=$wSrc.Replace('Range("J2:J" & V33LastRow(','Range("K2:K" & V33LastRow(')
 
@@ -970,10 +1040,10 @@ End Sub
  $newStatus=(@'
 Private Sub V33RestoreSettingsStatus(ByVal sh As Worksheet, ByVal hit As Range)
     If Not Application.Intersect(hit, sh.Range("B16")) Is Nothing Then
-        V33EnsureCellFormula sh.Range("B16"), "=IFERROR(IF(AND(COUNT(B1,B2,B4,B5,B13,B14,B19)=7,B19=V33GeneratedYear,B1=INT(B1),B1>=1901,B1<=9998,B2>=0,B2<=24,B2=INT(B2),B4>=0,B4<B5,B5<1,ABS(B4*1440-ROUND(B4*1440,0))<0.0000001,ABS(B5*1440-ROUND(B5*1440,0))<0.0000001,B13>=0,B13<B14,B14<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001,OR(B6=""예"",B6=""아니오""),OR(B12=""예"",B12=""아니오""),ISLOGICAL(B15)),""정상"",""설정 오류""),""설정 오류"")"
+        V33EnsureCellFormula sh.Range("B16"), "=IFERROR(IF(AND(COUNT(B1,B2,B4,B5,B13,B14,B19)=7,B19=V33GeneratedYear,B1=INT(B1),B1>=1901,B1<=9998,B2>=0,B2<=24,B2=INT(B2),B4>=0,B4<B5,B5<1,ABS(B4*1440-ROUND(B4*1440,0))<0.0000001,ABS(B5*1440-ROUND(B5*1440,0))<0.0000001,B13>=0,B14<1,ROUND((B14-B13)*1440,0)>=120,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001,OR(B6=""예"",B6=""아니오""),OR(B12=""예"",B12=""아니오""),ISLOGICAL(B15)),""정상"",""설정 오류""),""설정 오류"")"
     End If
     If Not Application.Intersect(hit, sh.Range("B17")) Is Nothing Then
-        V33EnsureCellFormula sh.Range("B17"), "=IFERROR(IF(AND(COUNT(B7,B13,B14)=3,B7>=0,B7=INT(B7),B13>=0,B13<B14,B14<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001,ISLOGICAL(B15),IF(B10=""아니오"",TRUE,IF(B10=""예"",AND(COUNT(B9)=1,B9>=0,B9=INT(B9)),FALSE))),""정상"",""설정 오류""),""설정 오류"")"
+        V33EnsureCellFormula sh.Range("B17"), "=IFERROR(IF(AND(COUNT(B7,B13,B14)=3,B7>=0,B7=INT(B7),B13>=0,B14<1,ROUND((B14-B13)*1440,0)>=120,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001,ISLOGICAL(B15),IF(B10=""아니오"",TRUE,IF(B10=""예"",AND(COUNT(B9)=1,B9>=0,B9=INT(B9)),FALSE))),""정상"",""설정 오류""),""설정 오류"")"
     End If
     If Not Application.Intersect(hit, sh.Range("B18")) Is Nothing Then
         V33EnsureCellFormula sh.Range("B18"), "=IFERROR(IF(AND(COUNT(B3)=1,B3>=0,B3<=744,B3=INT(B3),IF(B11=""아니오"",TRUE,IF(B11=""예"",AND(COUNT(B8)=1,B8>=0,B8<=2208,B8=INT(B8)),FALSE))),""정상"",""설정 오류""),""설정 오류"")"
@@ -1114,8 +1184,8 @@ End Sub
  }
  Apply-DV $s.Range('B4') 7 '=IFERROR(AND(COUNT(B4)=1,OR(AND(B4>=0,B4<1,ABS(B4*1440-ROUND(B4*1440,0))<0.0000001),AND(B4=INT(B4),B4>=100,B4<=2359,MOD(B4,100)<60)),IF(B4<1,B4*1440,INT(B4/100)*60+MOD(B4,100))<B5*1440),FALSE)' '종료시간보다 이른 HH:MM 또는 400·600처럼 입력하세요.' $false
  Apply-DV $s.Range('B5') 7 '=IFERROR(AND(COUNT(B5)=1,OR(AND(B5>=0,B5<1,ABS(B5*1440-ROUND(B5*1440,0))<0.0000001),AND(B5=INT(B5),B5>=100,B5<=2359,MOD(B5,100)<60)),IF(B5<1,B5*1440,INT(B5/100)*60+MOD(B5,100))>B4*1440),FALSE)' '시작시간보다 늦은 HH:MM 또는 2000·2300처럼 입력하세요.' $false
- Apply-DV $s.Range('B13') 7 '=IFERROR(AND(COUNT(B13)=1,OR(AND(B13>=0,B13<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001),AND(B13=INT(B13),B13>=100,B13<=2359,MOD(B13,100)<60)),IF(B13<1,B13*1440,INT(B13/100)*60+MOD(B13,100))<B14*1440),FALSE)' '오후초과 기준시각보다 이른 HH:MM 또는 800처럼 입력하세요.' $false
- Apply-DV $s.Range('B14') 7 '=IFERROR(AND(COUNT(B14)=1,OR(AND(B14>=0,B14<1,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001),AND(B14=INT(B14),B14>=100,B14<=2359,MOD(B14,100)<60)),IF(B14<1,B14*1440,INT(B14/100)*60+MOD(B14,100))>B13*1440),FALSE)' '오전초과 기준시각보다 늦은 HH:MM 또는 1900처럼 입력하세요.' $false
+ Apply-DV $s.Range('B13') 7 '=IFERROR(AND(COUNT(B13)=1,OR(AND(B13>=0,B13<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001),AND(B13=INT(B13),B13>=100,B13<=2359,MOD(B13,100)<60)),IF(B13<1,ROUND(B13*1440,0),INT(B13/100)*60+MOD(B13,100))<=ROUND(B14*1440,0)-120),FALSE)' '오후초과 기준시각보다 최소 2시간 이른 HH:MM 또는 800처럼 입력하세요.' $false
+ Apply-DV $s.Range('B14') 7 '=IFERROR(AND(COUNT(B14)=1,OR(AND(B14>=0,B14<1,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001),AND(B14=INT(B14),B14>=100,B14<=2359,MOD(B14,100)<60)),IF(B14<1,ROUND(B14*1440,0),INT(B14/100)*60+MOD(B14,100))>=ROUND(B13*1440,0)+120),FALSE)' '오전초과 기준시각보다 최소 2시간 늦은 HH:MM 또는 1900처럼 입력하세요.' $false
  Apply-DV $s.Range('B15') 7 '=ISLOGICAL(B15)' '보수적 기준시각은 체크박스(TRUE/FALSE)만 허용됩니다.' $false
 
  foreach($m in 1..12){
@@ -1155,7 +1225,7 @@ End Sub
   @('F20','새로 생성할 달력의 연도. 사용 중인 연도는 B19에서 확인합니다.'),
   @('F22','초근 인정 시간대(400·2000처럼 단축 입력 가능). 실제 출퇴근시간은 월별 시트에 입력합니다.'),
   @('E25','분기·현업·초과기준 (B8:B15)'),
-  @('F25','B8·B9 분기상한(B10·B11 예일 때 적용, 자체 관리용). B12 예는 현업, 아니오는 비현업(월 정액분 10시간 포함). B13·B14는 평일 오전/오후 초과 기준시각이며, B15 보수적 기준시각 체크 시(기본) 지문인식 초 단위·시계 오차 대비로 초근·급량을 오전 B13-1분(07:59), 오후 B14+1분(19:01) 기준으로 계산합니다.'),
+  @('F25','B8·B9 분기상한(자체 관리용). B12 예=현업, 아니오=비현업(정액분 10h 포함). B13·B14는 평일 오전/오후 초과 기준시각이며 정규근무(B13+1h~B14-1h)가 연동됩니다(예: 08~17시 유연근무→07:00/18:00). B15 체크 시(기본) 초근·급량을 B13-1분·B14+1분으로 계산합니다.'),
   @('F28','06:00·20:00처럼 입력하거나 600·0830·1930처럼 숫자 3~4자리로 단축 입력하면 자동 변환됩니다(00:00~23:59, 자정 이후 익일 퇴근 미지원).'),
   @('E29','E 추가제외'),
   @('F29','평일 기본 1시간 공제는 자동 적용되므로 평소에는 비워 둡니다. 평일 추가 외출(30→00:30)이나 휴일 식사(100→01:00)가 있을 때만 입력하세요. Delete로 지울 수 있습니다.'),

@@ -584,6 +584,23 @@ Private Function V34ConvertExtraExclMin(ByVal rawExclMin As Long, ByVal isHol As
     End If
 End Function
 
+Private Sub V34GetRegularShift(ByRef outStart As Double, ByRef outEnd As Double)
+    Dim cfg As Worksheet, sMin As Long, eMin As Long
+    outStart = CDbl(TimeSerial(9, 0, 0))
+    outEnd = CDbl(TimeSerial(18, 0, 0))
+    On Error GoTo Done
+    Set cfg = ThisWorkbook.Worksheets("설정")
+    If IsNumeric(cfg.Range("B13").Value2) And IsNumeric(cfg.Range("B14").Value2) Then
+        sMin = CLng(Round(CDbl(cfg.Range("B13").Value2) * 1440, 0)) + 60
+        eMin = CLng(Round(CDbl(cfg.Range("B14").Value2) * 1440, 0)) - 60
+        If sMin >= 0 And eMin < 1440 And sMin <= eMin Then
+            outStart = CDbl(TimeSerial(sMin \ 60, sMin Mod 60, 0))
+            outEnd = CDbl(TimeSerial(eMin \ 60, eMin Mod 60, 0))
+        End If
+    End If
+Done:
+End Sub
+
 Private Function V34ApplyClamping( _
     ByVal actIn As Double, ByVal actOut As Double, _
     ByVal reqIn As Double, ByVal reqOut As Double, _
@@ -592,17 +609,16 @@ Private Function V34ApplyClamping( _
     ByRef outIn As Double, ByRef outOut As Double, ByRef outClamped As Boolean _
 ) As Boolean
     Dim effReqIn As Double, effReqOut As Double
-    Dim t0900 As Double, t1800 As Double
+    Dim regStart As Double, regEnd As Double
     outIn = actIn: outOut = actOut: outClamped = False
     If clampToRequest And Not (isHol And holidayDutyOn) And reqIn >= 0 And reqOut >= 0 And reqOut > reqIn Then
         effReqIn = reqIn
         effReqOut = reqOut
-        ' 평일은 정규근무(09:00~18:00)를 침범하지 않도록 오전/오후만 신청 건 보호
+        ' 평일은 정규근무(B13+1시간~B14-1시간)를 침범하지 않도록 오전/오후만 신청 건 보호
         If Not isHol Then
-            t0900 = CDbl(TimeSerial(9, 0, 0))
-            t1800 = CDbl(TimeSerial(18, 0, 0))
-            If actIn <= t0900 + 0.0000001 And effReqIn > t0900 Then effReqIn = t0900
-            If actOut >= t1800 - 0.0000001 And effReqOut < t1800 Then effReqOut = t1800
+            V34GetRegularShift regStart, regEnd
+            If actIn <= regStart + 0.0000001 And effReqIn > regStart Then effReqIn = regStart
+            If actOut >= regEnd - 0.0000001 And effReqOut < regEnd Then effReqOut = regEnd
         End If
         If effReqIn > outIn Then outIn = effReqIn
         If effReqOut < outOut Then outOut = effReqOut
@@ -806,6 +822,7 @@ Private Function V34BuildPreviewFromArray( _
     Dim records As Object, minDt As Date, maxDt As Date
     Dim skippedPre As Long, skippedStatus As Long, skippedZero As Long, fieldMismatch As Boolean
     Dim cfg As Worksheet, holidayDutyOn As Boolean, cfgField As Boolean, endLimit As Double, genYear As Long
+    Dim regStart As Double, regEnd As Double, regStartMin As Long, regEndMin As Long
     Dim keys() As String, kVar As Variant, idx As Long
     Dim rec As Variant, m As Long, d As Long, isHol As Boolean
     Dim actIn As Double, actOut As Double, reqIn As Double, reqOut As Double, extraExclMin As Long
@@ -823,6 +840,9 @@ Private Function V34BuildPreviewFromArray( _
     holidayDutyOn = (V34Str(cfg.Range("B6").Value2) = "예")
     cfgField = (V34Str(cfg.Range("B12").Value2) = "예")
     If IsNumeric(cfg.Range("B5").Value2) Then endLimit = CDbl(cfg.Range("B5").Value2) Else endLimit = CDbl(TimeSerial(20, 0, 0))
+    V34GetRegularShift regStart, regEnd
+    regStartMin = CLng(Round(regStart * 1440, 0))
+    regEndMin = CLng(Round(regEnd * 1440, 0))
 
     V34CollectRecords data, cols, empKey, allowYearMismatch, cfgField, records, minDt, maxDt, skippedPre, skippedStatus, skippedZero, fieldMismatch
     outHasExisting = False
@@ -857,7 +877,7 @@ Private Function V34BuildPreviewFromArray( _
         If Not V34ApplyClamping(actIn, actOut, reqIn, reqOut, isHol, holidayDutyOn, clampToRequest, finalIn, finalOut, clamped) Then GoTo NextPrev
         If Not isHol And finalOut > endLimit + 0.0000001 Then afterEndCount = afterEndCount + 1
         If isHol And holidayDutyOn Then
-            If Round(finalIn * 1440, 0) > 540 Or Round(finalOut * 1440, 0) < 1080 Then
+            If Round(finalIn * 1440, 0) > regStartMin Or Round(finalOut * 1440, 0) < regEndMin Then
                 incHolCount = incHolCount + 1
                 If incHolCount <= 5 Then
                     If Len(incHolDates) > 0 Then incHolDates = incHolDates & ", "
@@ -930,7 +950,7 @@ NextPrev:
         header = header & vbCrLf & "- 참고: 설정 종료시각(" & Format$(endLimit, "hh:mm") & ") 이후 퇴근 " & CStr(afterEndCount) & "건"
     End If
     If incHolCount > 0 Then
-        header = header & vbCrLf & "- 참고: 휴일근무(09:00~18:00) 미충족으로 휴근 제외 " & CStr(incHolCount) & "건 (" & incHolDates & IIf(incHolCount > 5, " 외", "") & ")"
+        header = header & vbCrLf & "- 참고: 휴일근무(" & Format$(regStart, "hh:mm") & "~" & Format$(regEnd, "hh:mm") & ") 미충족으로 휴근 제외 " & CStr(incHolCount) & "건 (" & incHolDates & IIf(incHolCount > 5, " 외", "") & ")"
     End If
     If Len(missingRange) > 0 Then
         header = header & vbCrLf & "※ 확인 필요(불러온 기간 내 엑셀에만 출퇴근 존재): " & missingRange & " (자동 삭제 안 함)"
@@ -966,6 +986,7 @@ Private Function V34ImportInsarangArray( _
     Dim afterEndCount As Long, holSyncedCount As Long
     Dim incHolCount As Long, incHolDates As String
     Dim genYear As Long, cfg As Worksheet, holidayDutyOn As Boolean, endLimit As Double, cfgField As Boolean
+    Dim regStart As Double, regEnd As Double, regStartMin As Long, regEndMin As Long
     Dim monthsTouched As Object, mKey As Variant, m As Long
     Dim snapshots(1 To 12) As Variant, endRows(1 To 12) As Long, sh As Worksheet
     Dim priorEvents As Boolean, oldCalc As XlCalculation, priorUpdating As Boolean
@@ -984,6 +1005,9 @@ Private Function V34ImportInsarangArray( _
     holidayDutyOn = (V34Str(cfg.Range("B6").Value2) = "예")
     cfgField = (V34Str(cfg.Range("B12").Value2) = "예")
     If IsNumeric(cfg.Range("B5").Value2) Then endLimit = CDbl(cfg.Range("B5").Value2) Else endLimit = CDbl(TimeSerial(20, 0, 0))
+    V34GetRegularShift regStart, regEnd
+    regStartMin = CLng(Round(regStart * 1440, 0))
+    regEndMin = CLng(Round(regEnd * 1440, 0))
 
     V34CollectRecords data, cols, empKey, allowYearMismatch, cfgField, records, minDt, maxDt, skippedPre, skippedStatus, skippedZero, fieldMismatch
 
@@ -1093,7 +1117,7 @@ Private Function V34ImportInsarangArray( _
         If isHol Then
             holidayCount = holidayCount + 1
             If holidayDutyOn Then
-                If Round(finalIn * 1440, 0) > 540 Or Round(finalOut * 1440, 0) < 1080 Then
+                If Round(finalIn * 1440, 0) > regStartMin Or Round(finalOut * 1440, 0) < regEndMin Then
                     incHolCount = incHolCount + 1
                     If incHolCount <= 5 Then
                         If Len(incHolDates) > 0 Then incHolDates = incHolDates & ", "
@@ -1140,7 +1164,7 @@ NextRec:
         summary = summary & vbCrLf & "- 참고: 설정 종료시각(" & Format$(endLimit, "hh:mm") & ") 이후 퇴근 " & CStr(afterEndCount) & "건"
     End If
     If incHolCount > 0 Then
-        summary = summary & vbCrLf & "- 참고: 휴일근무(09:00~18:00) 미충족으로 휴근 제외 " & CStr(incHolCount) & "건 (" & incHolDates & IIf(incHolCount > 5, " 외", "") & ")"
+        summary = summary & vbCrLf & "- 참고: 휴일근무(" & Format$(regStart, "hh:mm") & "~" & Format$(regEnd, "hh:mm") & ") 미충족으로 휴근 제외 " & CStr(incHolCount) & "건 (" & incHolDates & IIf(incHolCount > 5, " 외", "") & ")"
     End If
     If Len(missingRange) > 0 Then
         summary = summary & vbCrLf & "※ 확인 필요(불러온 기간 내 엑셀에만 출퇴근 존재): " & missingRange

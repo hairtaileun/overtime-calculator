@@ -162,18 +162,36 @@ try{
  Near $m1.Range('F5').Value2 (1.5/24) '비현업 B15=FALSE 800~1930 => 1:30'
  Check ($m1.Range('G5').Value2 -eq 1 -and $m1.Range('H5').Value2 -eq 0) '비현업 B15=FALSE 800~1930 I=오후제외 => G=1, H=0'
  Near $m1.Range('F33').Value2 (11.5/24) '비현업 monthly raw=11:30'
- # Custom B13=07:30, B14=19:30 governs non-field OT both when B15=FALSE (07:30/19:30) and B15=TRUE (07:29/19:31)
+ # Custom B13/B14 flextime linkage: regStart = B13+1h, regEnd = B14-1h!
  $m1.Range('I5').ClearContents()|Out-Null
- $cfg.Range('B13').Value2=730;$cfg.Range('B14').Value2=1930
- $m1.Range('C5').Value2=731;$m1.Range('D5').Value2=1929
- Near $m1.Range('F5').Value2 0 '비현업 B15=FALSE B13=07:30 B14=19:30 on 07:31~19:29 => 0:00'
- $m1.Range('C5').Value2=730;$m1.Range('D5').Value2=1930
- Near $m1.Range('F5').Value2 (2/24) '비현업 B15=FALSE B13=07:30 B14=19:30 on 07:30~19:30 => 2:00 (90+90-60)'
+ # Flex 08:00~17:00 -> B13=07:00, B14=18:00 (regStart=08:00, regEnd=17:00)
+ $cfg.Range('B13').Value2=700;$cfg.Range('B14').Value2=1800
+ $m1.Range('C5').Value2=700;$m1.Range('D5').Value2=1830
+ Near $m1.Range('F5').Value2 (1.5/24) '유연 08~17(B13=07:00,B14=18:00) B15=FALSE 07:00~18:30 => 1:30 (60+90-60)'
+ Check ($m1.Range('G5').Value2 -eq 1 -and $m1.Range('H5').Value2 -eq 1) '유연 08~17 B15=FALSE 07:00~18:30 => G=1, H=1'
  $cfg.Range('B15').Value2=$true
- Near $m1.Range('F5').Value2 0 '비현업 B15=TRUE B13=07:30 B14=19:30 on 07:30~19:30 => 0:00 (needs 07:29/19:31)'
- $m1.Range('C5').Value2=729;$m1.Range('D5').Value2=1931
- Near $m1.Range('F5').Value2 (122/1440) '비현업 B15=TRUE B13=07:30 B14=19:30 on 07:29~19:31 => 2:02'
- $cfg.Range('B13').Value2=800;$cfg.Range('B14').Value2=1900;$cfg.Range('B15').Value2=$false
+ Near $m1.Range('F5').Value2 (0.5/24) '유연 08~17 B15=TRUE 07:00~18:30 => 0:30 (AM 07:00 > 06:59 excluded, PM 90-60=30m)'
+ Check ($m1.Range('G5').Value2 -eq 0 -and $m1.Range('H5').Value2 -eq 1) '유연 08~17 B15=TRUE 07:00~18:30 => G=0, H=1'
+ $m1.Range('C5').Value2=659;$m1.Range('D5').Value2=1801
+ Near $m1.Range('F5').Value2 (62/1440) '유연 08~17 B15=TRUE 06:59~18:01 => 1:02 (61+61-60)'
+ Check ($m1.Range('G5').Value2 -eq 1 -and $m1.Range('H5').Value2 -eq 1) '유연 08~17 B15=TRUE 06:59~18:01 => G=1, H=1'
+ # Flex 10:00~19:00 -> B13=09:00, B14=20:00 (regStart=10:00, regEnd=19:00)
+ $cfg.Range('B14').Value2=2000;$cfg.Range('B13').Value2=900
+ $m1.Range('C5').Value2=900;$m1.Range('D5').Value2=2000
+ Near $m1.Range('F5').Value2 0 '유연 10~19(B13=09:00,B14=20:00) B15=TRUE 09:00~20:00 => 0:00'
+ $cfg.Range('B15').Value2=$false
+ Near $m1.Range('F5').Value2 (1/24) '유연 10~19 B15=FALSE 09:00~20:00 => 1:00 (60+60-60)'
+ # B14-B13 < 2h rejected & rolled back
+ $cfg.Range('B14').Value2=1030
+ Near $cfg.Range('B14').Value2 (20/24) 'B14-B13 < 2h rejected'
+ # Dynamic holiday duty clamping on flex 08:00~17:00
+ $cfg.Range('B13').Value2=700;$cfg.Range('B14').Value2=1800;$cfg.Range('B6').Value2='예'
+ $m1.Range('C2').Value2=830;$m1.Range('D2').Value2=1630
+ Near $m1.Range('C2').Value2 (8/24) '유연 08~17 holiday duty C clamped to 08:00'
+ Near $m1.Range('D2').Value2 (17/24) '유연 08~17 holiday duty D clamped to 17:00'
+ Check ($m1.Range('F36').Value2 -eq 1) '유연 08~17 holiday duty 08:00~17:00 counted as 휴근=1'
+ $m1.Range('C2:D2').ClearContents()|Out-Null
+ $cfg.Range('B6').Value2='아니오';$cfg.Range('B14').Value2=1900;$cfg.Range('B13').Value2=800;$cfg.Range('B15').Value2=$false
  # Holiday B6=아니오 with I=오전제외
  $m1.Range('C2').Value2=900;$m1.Range('D2').Value2=1200
  Check ($m1.Range('G2').Value2 -eq 1) '휴일 900~1200 meal=1'
