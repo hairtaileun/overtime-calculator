@@ -56,7 +56,7 @@ try {
 
  # ============================================================================
  # 1. Restructure 설정 sheet: insert rows 14:16, move A13:B13 -> A16:B16
- #    B13 = 오전급량 기준시각 (08:00), B14 = 오후급량 기준시각 (19:00)
+ #    B13 = 오전초과 기준시각 (08:00), B14 = 오후초과 기준시각 (19:00)
  #    B15 = 보수적 기준시각 (checkbox, default TRUE -> 오전 -1분 / 오후 +1분)
  #    B16:B19 = status block, E1:G16 = preset table, E17:K60 = guide
  # ============================================================================
@@ -67,16 +67,16 @@ try {
  $s.Range('A13:B14').PasteSpecial(-4122)|Out-Null # xlPasteFormats
  $s.Range('A6:B6').Copy()|Out-Null
  $s.Range('A15:B15').PasteSpecial(-4122)|Out-Null
- $s.Range('A13').Value2='오전급량 기준시각';$s.Range('B13').Value2=(8/24)
- $s.Range('A14').Value2='오후급량 기준시각';$s.Range('B14').Value2=(19/24)
+ $s.Range('A13').Value2='오전초과 기준시각';$s.Range('B13').Value2=(8/24)
+ $s.Range('A14').Value2='오후초과 기준시각';$s.Range('B14').Value2=(19/24)
  $s.Range('A15').Value2='보수적 기준시각';$s.Range('B15').Value2=$true;$s.Range('B15').NumberFormat=';;;'
  $s.Range('E5:G6').Copy()|Out-Null
  $s.Range('E14:G15').PasteSpecial(-4122)|Out-Null
  $s.Range('E7:G7').Copy()|Out-Null
  $s.Range('E16:G16').PasteSpecial(-4122)|Out-Null
  $xl.GetType().InvokeMember('CutCopyMode','SetProperty',$null,$xl,@($false))|Out-Null
- $s.Range('E14').Value2='오전급량 기준시각';$s.Range('F14').Value2=(8/24);$s.Range('G14').Value2=(8/24)
- $s.Range('E15').Value2='오후급량 기준시각';$s.Range('F15').Value2=(19/24);$s.Range('G15').Value2=(19/24)
+ $s.Range('E14').Value2='오전초과 기준시각';$s.Range('F14').Value2=(8/24);$s.Range('G14').Value2=(8/24)
+ $s.Range('E15').Value2='오후초과 기준시각';$s.Range('F15').Value2=(19/24);$s.Range('G15').Value2=(19/24)
  $s.Range('E16').Value2='보수적 기준시각';$s.Range('F16').Value2=$true;$s.Range('G16').Value2=$true
  # Ensure B16:B19 status formulas match exactly (B16 & B17 check B15 logical + B13/B14!)
  $s.Range('B16').Formula='=IFERROR(IF(AND(COUNT(B1,B2,B4,B5,B19)=5,B19=V33GeneratedYear,B1=INT(B1),B1>=1901,B1<=9998,B2>=0,B2<=24,B2=INT(B2),B4>=0,B4<B5,B5<1,ABS(B4*1440-ROUND(B4*1440,0))<0.0000001,ABS(B5*1440-ROUND(B5*1440,0))<0.0000001,OR(B6="예",B6="아니오"),OR(B12="예",B12="아니오"),ISLOGICAL(B15),IF(B15,AND(COUNT(B13,B14)=2,B13>=0,B13<B14,B14<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001),TRUE)),"정상","설정 오류"),"설정 오류")'
@@ -301,8 +301,8 @@ Public Sub V33SettingsPresentation(ByVal sh As Worksheet)
     V33DV sh.Range("B8"), xlValidateWholeNumber, "0", "0~2208 정수 시간으로 입력하세요.", False, 2208
     V33DV sh.Range("B9"), xlValidateWholeNumber, "0", "0 이상의 정수를 입력하세요.", False, 2147483647
     V33DV sh.Range("B10:B12"), xlValidateList, "예,아니오", "예 또는 아니오를 선택하세요.", False
-    V33DV sh.Range("B13"), xlValidateCustom, "=IFERROR(AND(COUNT(B13)=1,OR(AND(B13>=0,B13<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001),AND(B13=INT(B13),B13>=100,B13<=2359,MOD(B13,100)<60)),IF(B13<1,B13*1440,INT(B13/100)*60+MOD(B13,100))<B14*1440),FALSE)", "오후급량 기준시각보다 이른 HH:MM 또는 800처럼 입력하세요.", False
-    V33DV sh.Range("B14"), xlValidateCustom, "=IFERROR(AND(COUNT(B14)=1,OR(AND(B14>=0,B14<1,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001),AND(B14=INT(B14),B14>=100,B14<=2359,MOD(B14,100)<60)),IF(B14<1,B14*1440,INT(B14/100)*60+MOD(B14,100))>B13*1440),FALSE)", "오전급량 기준시각보다 늦은 HH:MM 또는 1900처럼 입력하세요.", False
+    V33DV sh.Range("B13"), xlValidateCustom, "=IFERROR(AND(COUNT(B13)=1,OR(AND(B13>=0,B13<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001),AND(B13=INT(B13),B13>=100,B13<=2359,MOD(B13,100)<60)),IF(B13<1,B13*1440,INT(B13/100)*60+MOD(B13,100))<B14*1440),FALSE)", "오후초과 기준시각보다 이른 HH:MM 또는 800처럼 입력하세요.", False
+    V33DV sh.Range("B14"), xlValidateCustom, "=IFERROR(AND(COUNT(B14)=1,OR(AND(B14>=0,B14<1,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001),AND(B14=INT(B14),B14>=100,B14<=2359,MOD(B14,100)<60)),IF(B14<1,B14*1440,INT(B14/100)*60+MOD(B14,100))>B13*1440),FALSE)", "오전초과 기준시각보다 늦은 HH:MM 또는 1900처럼 입력하세요.", False
     V33DV sh.Range("B15"), xlValidateCustom, "=ISLOGICAL(B15)", "보수적 기준시각은 체크박스(TRUE/FALSE)만 허용됩니다.", False
 End Sub
 '@ -replace "\r?\n","`r`n")
@@ -727,8 +727,8 @@ End Function
                 End If
         End Select
     Next r
-    If Not V33Minute(sh.Range("B13").Value2) Or Not V33Minute(sh.Range("B14").Value2) Then V33CheckSettings = "오전·오후 급량 기준시각은 HH:MM 또는 800·1900처럼 입력하세요.": Exit Function
-    If sh.Range("B13").Value2 >= sh.Range("B14").Value2 Then V33CheckSettings = "오후급량 기준시각은 오전급량 기준시각보다 늦어야 합니다.": Exit Function
+    If Not V33Minute(sh.Range("B13").Value2) Or Not V33Minute(sh.Range("B14").Value2) Then V33CheckSettings = "오전·오후 초과 기준시각은 HH:MM 또는 800·1900처럼 입력하세요.": Exit Function
+    If sh.Range("B13").Value2 >= sh.Range("B14").Value2 Then V33CheckSettings = "오후초과 기준시각은 오전초과 기준시각보다 늦어야 합니다.": Exit Function
     If VarType(sh.Range("B15").Value2) <> vbBoolean Then V33CheckSettings = "보수적 기준시각은 체크박스(TRUE/FALSE)만 허용됩니다.": Exit Function
 End Function
 '@ -replace "\r?\n","`r`n")
@@ -1114,8 +1114,8 @@ End Sub
  }
  Apply-DV $s.Range('B4') 7 '=IFERROR(AND(COUNT(B4)=1,OR(AND(B4>=0,B4<1,ABS(B4*1440-ROUND(B4*1440,0))<0.0000001),AND(B4=INT(B4),B4>=100,B4<=2359,MOD(B4,100)<60)),IF(B4<1,B4*1440,INT(B4/100)*60+MOD(B4,100))<B5*1440),FALSE)' '종료시간보다 이른 HH:MM 또는 400·600처럼 입력하세요.' $false
  Apply-DV $s.Range('B5') 7 '=IFERROR(AND(COUNT(B5)=1,OR(AND(B5>=0,B5<1,ABS(B5*1440-ROUND(B5*1440,0))<0.0000001),AND(B5=INT(B5),B5>=100,B5<=2359,MOD(B5,100)<60)),IF(B5<1,B5*1440,INT(B5/100)*60+MOD(B5,100))>B4*1440),FALSE)' '시작시간보다 늦은 HH:MM 또는 2000·2300처럼 입력하세요.' $false
- Apply-DV $s.Range('B13') 7 '=IFERROR(AND(COUNT(B13)=1,OR(AND(B13>=0,B13<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001),AND(B13=INT(B13),B13>=100,B13<=2359,MOD(B13,100)<60)),IF(B13<1,B13*1440,INT(B13/100)*60+MOD(B13,100))<B14*1440),FALSE)' '오후급량 기준시각보다 이른 HH:MM 또는 800처럼 입력하세요.' $false
- Apply-DV $s.Range('B14') 7 '=IFERROR(AND(COUNT(B14)=1,OR(AND(B14>=0,B14<1,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001),AND(B14=INT(B14),B14>=100,B14<=2359,MOD(B14,100)<60)),IF(B14<1,B14*1440,INT(B14/100)*60+MOD(B14,100))>B13*1440),FALSE)' '오전급량 기준시각보다 늦은 HH:MM 또는 1900처럼 입력하세요.' $false
+ Apply-DV $s.Range('B13') 7 '=IFERROR(AND(COUNT(B13)=1,OR(AND(B13>=0,B13<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001),AND(B13=INT(B13),B13>=100,B13<=2359,MOD(B13,100)<60)),IF(B13<1,B13*1440,INT(B13/100)*60+MOD(B13,100))<B14*1440),FALSE)' '오후초과 기준시각보다 이른 HH:MM 또는 800처럼 입력하세요.' $false
+ Apply-DV $s.Range('B14') 7 '=IFERROR(AND(COUNT(B14)=1,OR(AND(B14>=0,B14<1,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001),AND(B14=INT(B14),B14>=100,B14<=2359,MOD(B14,100)<60)),IF(B14<1,B14*1440,INT(B14/100)*60+MOD(B14,100))>B13*1440),FALSE)' '오전초과 기준시각보다 늦은 HH:MM 또는 1900처럼 입력하세요.' $false
  Apply-DV $s.Range('B15') 7 '=ISLOGICAL(B15)' '보수적 기준시각은 체크박스(TRUE/FALSE)만 허용됩니다.' $false
 
  foreach($m in 1..12){
@@ -1154,8 +1154,8 @@ End Sub
   @('E18','사용설명서 (v3.4)'),
   @('F20','새로 생성할 달력의 연도. 사용 중인 연도는 B19에서 확인합니다.'),
   @('F22','초근 인정 시간대(400·2000처럼 단축 입력 가능). 실제 출퇴근시간은 월별 시트에 입력합니다.'),
-  @('E25','분기·현업·급량기준 (B8:B15)'),
-  @('F25','B8·B9 분기상한(B10·B11 예일 때 적용, 자체 관리용). B12 예는 현업, 아니오는 비현업(월 정액분 10시간 포함). B13·B14는 평일 오전/오후 급량 기준시각이며, B15 보수적 기준시각 체크 시(기본) 지문인식 초 단위·시계 오차 대비로 초근·급량을 오전 B13-1분(07:59), 오후 B14+1분(19:01) 기준으로 계산합니다.'),
+  @('E25','분기·현업·초과기준 (B8:B15)'),
+  @('F25','B8·B9 분기상한(B10·B11 예일 때 적용, 자체 관리용). B12 예는 현업, 아니오는 비현업(월 정액분 10시간 포함). B13·B14는 평일 오전/오후 초과 기준시각이며, B15 보수적 기준시각 체크 시(기본) 지문인식 초 단위·시계 오차 대비로 초근·급량을 오전 B13-1분(07:59), 오후 B14+1분(19:01) 기준으로 계산합니다.'),
   @('F28','06:00·20:00처럼 입력하거나 600·0830·1930처럼 숫자 3~4자리로 단축 입력하면 자동 변환됩니다(00:00~23:59, 자정 이후 익일 퇴근 미지원).'),
   @('E29','E 추가제외'),
   @('F29','평일 기본 1시간 공제는 자동 적용되므로 평소에는 비워 둡니다. 평일 추가 외출(30→00:30)이나 휴일 식사(100→01:00)가 있을 때만 입력하세요. Delete로 지울 수 있습니다.'),

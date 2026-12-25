@@ -100,8 +100,8 @@ def main() -> None:
         # Verify 설정 B13:B19
         cfg_root = ET.fromstring(z.read(sheet_paths["설정"]))
         cfg_cells = {c.attrib["r"]: c for c in cfg_root.findall(".//m:sheetData/m:row/m:c", NS)}
-        need(cell_val(cfg_cells["A13"]) == "오전급량 기준시각", "cfg-A13")
-        need(cell_val(cfg_cells["A14"]) == "오후급량 기준시각", "cfg-A14")
+        need(cell_val(cfg_cells["A13"]) == "오전초과 기준시각", "cfg-A13")
+        need(cell_val(cfg_cells["A14"]) == "오후초과 기준시각", "cfg-A14")
         need(cell_val(cfg_cells["A15"]) == "보수적 기준시각", "cfg-A15")
         need(cfg_cells["B15"].attrib.get("t") == "b" and cell_val(cfg_cells["B15"]) == "1", "cfg-B15-true")
         need(cell_val(cfg_cells["B16"]) == "정상", "cfg-B16-ok")

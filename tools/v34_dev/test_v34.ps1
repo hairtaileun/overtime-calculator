@@ -13,9 +13,9 @@ try{
  $cfg=$wb.Worksheets.Item('설정');$led=$wb.Worksheets.Item('급량');$m1=$wb.Worksheets.Item('1월');$m2=$wb.Worksheets.Item('2월');$m3=$wb.Worksheets.Item('3월');$m8=$wb.Worksheets.Item('8월')
 
  # 1. Headers, settings structure, buttons, blank E & I across all 12 months
- Check ([string]$cfg.Range('A13').Value2 -ceq '오전급량 기준시각') '설정 A13 label'
+ Check ([string]$cfg.Range('A13').Value2 -ceq '오전초과 기준시각') '설정 A13 label'
  Near $cfg.Range('B13').Value2 (8/24) '설정 B13=08:00'
- Check ([string]$cfg.Range('A14').Value2 -ceq '오후급량 기준시각') '설정 A14 label'
+ Check ([string]$cfg.Range('A14').Value2 -ceq '오후초과 기준시각') '설정 A14 label'
  Near $cfg.Range('B14').Value2 (19/24) '설정 B14=19:00'
  Check ([string]$cfg.Range('A15').Value2 -ceq '보수적 기준시각') '설정 A15 label'
  Check ($cfg.Range('B15').Value2 -eq $true -and $cfg.Range('B15').NumberFormat -ceq ';;;') '설정 B15=TRUE (hidden behind checkbox)'
