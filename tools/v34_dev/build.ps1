@@ -94,6 +94,13 @@ try {
   $sh.Range("E2:E$last").ClearContents()|Out-Null
   $sh.Range("I2:I$last").ClearContents()|Out-Null
 
+  # Reset stray styles/fills inherited from column H on rows below data (e.g. H33:H35 좋음/보통 -> I33:I35)
+  $iTail=$sh.Range("I$($last+1):I55")
+  $iTail.ClearFormats()|Out-Null
+  $iTail.Style='Normal'
+  $iTail.Interior.Pattern=-4142
+  $iTail.Borders.LineStyle=-4142
+
   # Style I2:I{activeLast} cleanly matching V33MonthPresentation
   $irg=$sh.Range("I2:I$activeLast")
   $irg.Font.Name='맑은 고딕';$irg.Font.Size=11;$irg.Font.Bold=$false;$irg.Font.Italic=$false
@@ -114,6 +121,10 @@ try {
   foreach($edge in 7,8,9,10,12){
    $b=$sh.Range("I1:I$activeLast").Borders.Item($edge);$b.LineStyle=1;$b.Weight=2;$b.Color=0
    $b2=$sh.Range("J1:J$activeLast").Borders.Item($edge);$b2.LineStyle=1;$b2.Weight=2;$b2.Color=0
+  }
+  # Apply normal thin black borders to K1:L1 (급량사용, 사용금액) matching A1:J1 (keep L1 right medium border shared with M1)
+  foreach($edge in 7,8,9,11){
+   $bk=$sh.Range('K1:L1').Borders.Item($edge);$bk.LineStyle=1;$bk.Weight=2;$bk.Color=0
   }
 
   # Apply v3.4 F/G/H/Duty formulas
@@ -366,6 +377,11 @@ Public Sub V33MonthBorders(ByVal sh As Worksheet, ByVal lastRow As Long)
             .LineStyle = xlContinuous: .weight = xlThin: .color = RGB(0, 0, 0)
         End With
     Next edge
+    For Each edge In Array(xlEdgeLeft, xlEdgeTop, xlEdgeBottom, xlInsideVertical)
+        With sh.Range("K1:L1").Borders(edge)
+            .LineStyle = xlContinuous: .weight = xlThin: .color = RGB(0, 0, 0)
+        End With
+    Next edge
     V33MonthRails sh
 End Sub
 
@@ -587,7 +603,7 @@ Public Function V33AppearanceDamaged(ByVal sh As Worksheet, ByVal hit As Range) 
         If m > 0 Then
             If c.Row <= last Then
                 edgeColor = RGB(0, 0, 0)
-                If c.Column >= 11 Then edgeColor = RGB(215, 220, 227)
+                If c.Column >= 11 And c.Row > 2 Then edgeColor = RGB(215, 220, 227)
                 If Not V33Line(c, xlEdgeTop, xlThin, edgeColor) Then Exit Function
                 If c.Column <= 10 Then If Not V33Line(c, xlEdgeLeft, xlThin, RGB(0, 0, 0)) Then Exit Function
             End If
@@ -1084,18 +1100,18 @@ End Sub
  # ============================================================================
  # 9. Update in-workbook manual (H4:K13 + E16:K59) for all 4 improvements
  # ============================================================================
- # Align '처음 사용하기' bottom box H10:K15 flush with E15:G15 preset table
+ # Align '처음 사용하기' bottom box H10:K15 flush with E15:G15 preset table (left divider only, matching H2:K9)
  $s.Range('H10:K13').UnMerge()
  $s.Range('H10:K15').Merge()
- $s.Range('H10:K15').Borders.Item(9).LineStyle=1;$s.Range('H10:K15').Borders.Item(9).Weight=2;$s.Range('H10:K15').Borders.Item(9).Color=0xE3DCD7
+ $s.Range('H10:K15').Borders.Item(9).LineStyle=-4142
+ $s.Range('H10:K15').Borders.Item(10).LineStyle=-4142
  $s.Range('H10:K15').Borders.Item(7).LineStyle=1;$s.Range('H10:K15').Borders.Item(7).Weight=2;$s.Range('H10:K15').Borders.Item(7).Color=0xE3DCD7
- $s.Range('H10:K15').Borders.Item(10).LineStyle=1;$s.Range('H10:K15').Borders.Item(10).Weight=2;$s.Range('H10:K15').Borders.Item(10).Color=0xE3DCD7
 
  # Create section 8 (인사랑 가져오기) cleanly at E58:K59 by copying styles from E55:K56
  $s.Range('E55:K55').Copy()|Out-Null;$s.Range('E58:K58').PasteSpecial(-4122)|Out-Null
  $s.Range('E56:K56').Copy()|Out-Null;$s.Range('E59:K59').PasteSpecial(-4122)|Out-Null
  $xl.GetType().InvokeMember('CutCopyMode','SetProperty',$null,$xl,@($false))|Out-Null
- $s.Rows.Item(58).RowHeight=22.5
+ $s.Rows.Item(58).RowHeight=23
  $s.Rows.Item(59).RowHeight=42
 
  $guideUpdates=@(

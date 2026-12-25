@@ -22,14 +22,26 @@ try{
  Check ($null -ne $cfg.Shapes.Item('btnRegenerate') -and $null -ne $cfg.Shapes.Item('btnImportInsarang')) 'both buttons exist'
  Check ($xl.Run("'$($wb.Name)'!V34SelfTestPreviewForm")) 'V34ImportPreviewForm loads, initializes, scrolls, unloads cleanly'
  foreach($m in 1..12){
-  $sh=$wb.Worksheets.Item("${m}월");$last=if($m -eq 2){30}elseif($m -in 4,6,9,11){31}else{32}
+  $sh=$wb.Worksheets.Item("${m}월");$last=if($m -eq 2){30}elseif($m -in 4,6,9,11){31}else{32};$activeLast=if($m -eq 2){29}else{$last}
   Check ([string]$sh.Range('E1').Value2 -ceq '추가제외') "${m}월 E1=추가제외"
   Check ([string]$sh.Range('I1').Value2 -ceq '급량조정') "${m}월 I1=급량조정"
   Check ([string]$sh.Range('J1').Value2 -ceq '비고' -and [string]$sh.Range('K1').Value2 -ceq '급량사용' -and [string]$sh.Range('L1').Value2 -ceq '사용금액') "${m}월 J/K/L headers"
   Check (-not $sh.Range('E2').HasFormula -and $null -eq $sh.Range('E2').Value2) "${m}월 E2 blank"
   Check (-not $sh.Range("E$last").HasFormula -and $null -eq $sh.Range("E$last").Value2) "${m}월 E$last blank"
   Check ($null -eq $sh.Range('I2').Value2 -and $null -eq $sh.Range("I$last").Value2) "${m}월 I blank"
+  Check ($sh.Range("I$activeLast").Borders.Item(9).LineStyle -eq 1) "${m}월 I$activeLast bottom border intact"
+  foreach($edge in 7,8,9,11){
+   $kb=$sh.Range('K1:L1').Borders.Item($edge)
+   Check ($kb.LineStyle -eq 1 -and $kb.Weight -eq 2 -and $kb.Color -eq 0) "${m}월 K1:L1 thin black border edge=$edge"
+  }
+  Check ($sh.Range('L1').Borders.Item(10).LineStyle -eq 1 -and $sh.Range('L1').Borders.Item(10).Weight -eq -4138 -and $sh.Range('L1').Borders.Item(10).Color -eq 0) "${m}월 L1 right medium border intact"
+  for($r=$last+1;$r -le $last+4;$r++){
+   $ic=$sh.Cells.Item($r,9)
+   Check ($ic.Interior.Pattern -eq -4142 -and $ic.Style.Name -eq 'Normal') "${m}월 I$r no style/fill bleed"
+  }
  }
+ Check ($cfg.Range('H10:K15').Borders.Item(9).LineStyle -eq -4142 -and $cfg.Range('H10:K15').Borders.Item(10).LineStyle -eq -4142) '설정 H10:K15 no stray bottom/right border'
+ Check ([Math]::Abs([double]$cfg.Rows.Item(58).RowHeight - 23) -lt 0.1) '설정 R58 height=23 matches other section headers'
 
  # 2. V33AppearanceDamaged must be False on all canonical input ranges
  foreach($r in 1..14){Check (-not $xl.Run('V33AppearanceDamaged',$cfg,$cfg.Range("B$r"))) "설정!B$r not damaged"}

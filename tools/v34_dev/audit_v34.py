@@ -39,6 +39,14 @@ def main() -> None:
             for si in sst_root.findall("m:si", NS):
                 sst.append("".join(t.text or "" for t in si.findall(".//m:t", NS)))
 
+        styles_root = ET.fromstring(z.read("xl/styles.xml"))
+        fills = styles_root.findall("m:fills/m:fill", NS)
+        fill_types = []
+        for fl in fills:
+            pf = fl.find("m:patternFill", NS)
+            fill_types.append(pf.attrib.get("patternType", "none") if pf is not None else "none")
+        xf_fill_ids = [int(xf.attrib.get("fillId", "0")) for xf in styles_root.findall("m:cellXfs/m:xf", NS)]
+
         wb_root = ET.fromstring(z.read("xl/workbook.xml"))
         rels_root = ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))
         rel_map = {rel.attrib["Id"]: rel.attrib["Target"].lstrip("/") for rel in rels_root}
@@ -164,6 +172,13 @@ def main() -> None:
 
             duty_f = cells[f"F{last+4}"].find("m:f", NS).text
             need(f'(V33M{m}E="")' in duty_f and "설정!$B$15" in duty_f, f"{name}-duty-v34")
+
+            # Verify no color/style bleed from column H summary cells into I{last+1}:I{last+4}
+            for r in range(last + 1, last + 5):
+                ic = cells.get(f"I{r}")
+                if ic is not None and "s" in ic.attrib:
+                    fid = xf_fill_ids[int(ic.attrib["s"])]
+                    need(fill_types[fid] == "none", f"{name}-I{r}-no-fill-bleed got={fill_types[fid]}")
 
     print(f"V34_AUDIT_PASS sha256={file_sha} size={len(raw)} vba_sha256={vba_sha}")
 
