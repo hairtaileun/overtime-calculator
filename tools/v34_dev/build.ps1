@@ -12,8 +12,8 @@ function Build-F-Formula([int]$m){
  $hol="IF(설정!`$B`$6=""아니오"",MIN(설정!`$B`$2*60,MAX(0,IF(AND(설정!`$B`$12=""아니오"",$holNet<60),0,$holNet)))/1440,0)"
  $am="MAX(0,ROUND((MIN($d,설정!`$B`$5,TIME(9,0,0))-MAX($c,설정!`$B`$4))*1440,0))"
  $pm="MAX(0,ROUND((MIN($d,설정!`$B`$5)-MAX($c,설정!`$B`$4,TIME(18,0,0)))*1440,0))"
- $amOk="IF(설정!`$B`$15,AND($am>=60,ROUND(MAX($c,설정!`$B`$4)*1440,0)<=ROUND(설정!`$B`$13*1440,0)-1),$am>=60)"
- $pmOk="IF(설정!`$B`$15,AND($pm>=60,ROUND(MIN($d,설정!`$B`$5)*1440,0)>=ROUND(설정!`$B`$14*1440,0)+1),$pm>=60)"
+ $amOk="AND($am>=60,ROUND(MAX($c,설정!`$B`$4)*1440,0)<=ROUND(설정!`$B`$13*1440,0)-IF(설정!`$B`$15,1,0))"
+ $pmOk="AND($pm>=60,ROUND(MIN($d,설정!`$B`$5)*1440,0)>=ROUND(설정!`$B`$14*1440,0)+IF(설정!`$B`$15,1,0))"
  $nonField="MAX(0,IF($amOk,$am+$pm,IF($pmOk,$pm,0))-60-ROUND($ex*1440,0))"
  $field="MAX(0,ROUND((MIN($d,설정!`$B`$5)-MAX($c,설정!`$B`$4)-$ex)*1440,0)-600)"
  $wk="MIN(설정!`$B`$2*60,IF(설정!`$B`$12=""아니오"",$nonField,$field))/1440"
@@ -78,8 +78,8 @@ try {
  $s.Range('E14').Value2='오전초과 기준시각';$s.Range('F14').Value2=(8/24);$s.Range('G14').Value2=(8/24)
  $s.Range('E15').Value2='오후초과 기준시각';$s.Range('F15').Value2=(19/24);$s.Range('G15').Value2=(19/24)
  $s.Range('E16').Value2='보수적 기준시각';$s.Range('F16').Value2=$true;$s.Range('G16').Value2=$true
- # Ensure B16:B19 status formulas match exactly (B16 & B17 check B15 logical + B13/B14!)
- $s.Range('B16').Formula='=IFERROR(IF(AND(COUNT(B1,B2,B4,B5,B19)=5,B19=V33GeneratedYear,B1=INT(B1),B1>=1901,B1<=9998,B2>=0,B2<=24,B2=INT(B2),B4>=0,B4<B5,B5<1,ABS(B4*1440-ROUND(B4*1440,0))<0.0000001,ABS(B5*1440-ROUND(B5*1440,0))<0.0000001,OR(B6="예",B6="아니오"),OR(B12="예",B12="아니오"),ISLOGICAL(B15),IF(B15,AND(COUNT(B13,B14)=2,B13>=0,B13<B14,B14<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001),TRUE)),"정상","설정 오류"),"설정 오류")'
+ # Ensure B16:B19 status formulas match exactly (B16 & B17 both check B13/B14/B15!)
+ $s.Range('B16').Formula='=IFERROR(IF(AND(COUNT(B1,B2,B4,B5,B13,B14,B19)=7,B19=V33GeneratedYear,B1=INT(B1),B1>=1901,B1<=9998,B2>=0,B2<=24,B2=INT(B2),B4>=0,B4<B5,B5<1,ABS(B4*1440-ROUND(B4*1440,0))<0.0000001,ABS(B5*1440-ROUND(B5*1440,0))<0.0000001,B13>=0,B13<B14,B14<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001,OR(B6="예",B6="아니오"),OR(B12="예",B12="아니오"),ISLOGICAL(B15)),"정상","설정 오류"),"설정 오류")'
  $s.Range('B17').Formula='=IFERROR(IF(AND(COUNT(B7,B13,B14)=3,B7>=0,B7=INT(B7),B13>=0,B13<B14,B14<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001,ISLOGICAL(B15),IF(B10="아니오",TRUE,IF(B10="예",AND(COUNT(B9)=1,B9>=0,B9=INT(B9)),FALSE))),"정상","설정 오류"),"설정 오류")'
  $s.Range('B18').Formula='=IFERROR(IF(AND(COUNT(B3)=1,B3>=0,B3<=744,B3=INT(B3),IF(B11="아니오",TRUE,IF(B11="예",AND(COUNT(B8)=1,B8>=0,B8<=2208,B8=INT(B8)),FALSE))),"정상","설정 오류"),"설정 오류")'
  $s.Range('B19').Formula='=V33GeneratedYear'
@@ -970,7 +970,7 @@ End Sub
  $newStatus=(@'
 Private Sub V33RestoreSettingsStatus(ByVal sh As Worksheet, ByVal hit As Range)
     If Not Application.Intersect(hit, sh.Range("B16")) Is Nothing Then
-        V33EnsureCellFormula sh.Range("B16"), "=IFERROR(IF(AND(COUNT(B1,B2,B4,B5,B19)=5,B19=V33GeneratedYear,B1=INT(B1),B1>=1901,B1<=9998,B2>=0,B2<=24,B2=INT(B2),B4>=0,B4<B5,B5<1,ABS(B4*1440-ROUND(B4*1440,0))<0.0000001,ABS(B5*1440-ROUND(B5*1440,0))<0.0000001,OR(B6=""예"",B6=""아니오""),OR(B12=""예"",B12=""아니오""),ISLOGICAL(B15),IF(B15,AND(COUNT(B13,B14)=2,B13>=0,B13<B14,B14<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001),TRUE)),""정상"",""설정 오류""),""설정 오류"")"
+        V33EnsureCellFormula sh.Range("B16"), "=IFERROR(IF(AND(COUNT(B1,B2,B4,B5,B13,B14,B19)=7,B19=V33GeneratedYear,B1=INT(B1),B1>=1901,B1<=9998,B2>=0,B2<=24,B2=INT(B2),B4>=0,B4<B5,B5<1,ABS(B4*1440-ROUND(B4*1440,0))<0.0000001,ABS(B5*1440-ROUND(B5*1440,0))<0.0000001,B13>=0,B13<B14,B14<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001,OR(B6=""예"",B6=""아니오""),OR(B12=""예"",B12=""아니오""),ISLOGICAL(B15)),""정상"",""설정 오류""),""설정 오류"")"
     End If
     If Not Application.Intersect(hit, sh.Range("B17")) Is Nothing Then
         V33EnsureCellFormula sh.Range("B17"), "=IFERROR(IF(AND(COUNT(B7,B13,B14)=3,B7>=0,B7=INT(B7),B13>=0,B13<B14,B14<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001,ISLOGICAL(B15),IF(B10=""아니오"",TRUE,IF(B10=""예"",AND(COUNT(B9)=1,B9>=0,B9=INT(B9)),FALSE))),""정상"",""설정 오류""),""설정 오류"")"
@@ -1165,7 +1165,7 @@ End Sub
   @('F31','필요한 메모만 입력합니다. 인사랑 가져오기 실행 시에도 기존 비고는 유지됩니다.'),
   @('E32','K 급량사용 / L 사용금액'),
   @('F32','급량 시트에 등록된 사용처를 먼저 선택하고 실제 지출액을 원 단위 정수로 입력합니다.'),
-  @('E34','평일 초근: 평일 기본 1시간 공제는 자동 차감되며 E열 추가제외가 있으면 함께 뺍니다. 현업(B12 예)은 08:01~08:59 조기출근도 포함해 정규 9시간+기본 1시간(총 10시간)과 추가제외를 뺍니다. 비현업(아니오)은 오전 1시간 이상(B15 체크 시 B13-1분 이하)이면 오후 합산, 미달 시 오후 1시간 이상(B15 체크 시 B14+1분 이상)만 계산해 기본 1시간과 추가제외를 빼며 월 인정초근에 기본 정액분 10시간을 더합니다.'),
+  @('E34','평일 초근: 평일 기본 1시간 공제는 자동 차감되며 E열 추가제외가 있으면 함께 뺍니다. 현업(B12 예)은 08:01~08:59 조기출근도 포함해 정규 9시간+기본 1시간(총 10시간)과 추가제외를 뺍니다. 비현업(아니오)은 오전 1시간 이상(B13 기준, B15 체크 시 1분 전 이하)이면 오후 합산, 미달 시 오후 1시간 이상(B14 기준, B15 체크 시 1분 후 이상)만 계산해 기본 1시간과 추가제외를 빼며 월 인정초근에 기본 정액분 10시간을 더합니다.'),
   @('E35','평일 급량: B15 체크 시(기본) 오전 B13-1분(07:59)까지 출근·오후 B14+1분(19:01)부터 퇴근, 해제 시 B13(08:00)·B14(19:00) 정시 기준으로 각 1개가 인정됩니다. 식사 제외 등 예외 날은 I열 급량조정에서 개별 제외할 수 있으며 출근 또는 퇴근만 입력해도 해당 급량은 계산됩니다.'),
   @('H38','추가제외'),
   @('E50','사용할 때마다 해당 월 K열에서 사용처를 선택하고 L열에 금액을 입력하세요. 급량 시트 O열 사용액과 P열 잔여액을 확인합니다. 예: 신청 50,000원, 사용 7,000원이면 잔여 43,000원(이월금 없음).'),

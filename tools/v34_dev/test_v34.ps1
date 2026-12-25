@@ -162,6 +162,18 @@ try{
  Near $m1.Range('F5').Value2 (1.5/24) '비현업 B15=FALSE 800~1930 => 1:30'
  Check ($m1.Range('G5').Value2 -eq 1 -and $m1.Range('H5').Value2 -eq 0) '비현업 B15=FALSE 800~1930 I=오후제외 => G=1, H=0'
  Near $m1.Range('F33').Value2 (11.5/24) '비현업 monthly raw=11:30'
+ # Custom B13=07:30, B14=19:30 governs non-field OT both when B15=FALSE (07:30/19:30) and B15=TRUE (07:29/19:31)
+ $m1.Range('I5').ClearContents()|Out-Null
+ $cfg.Range('B13').Value2=730;$cfg.Range('B14').Value2=1930
+ $m1.Range('C5').Value2=731;$m1.Range('D5').Value2=1929
+ Near $m1.Range('F5').Value2 0 '비현업 B15=FALSE B13=07:30 B14=19:30 on 07:31~19:29 => 0:00'
+ $m1.Range('C5').Value2=730;$m1.Range('D5').Value2=1930
+ Near $m1.Range('F5').Value2 (2/24) '비현업 B15=FALSE B13=07:30 B14=19:30 on 07:30~19:30 => 2:00 (90+90-60)'
+ $cfg.Range('B15').Value2=$true
+ Near $m1.Range('F5').Value2 0 '비현업 B15=TRUE B13=07:30 B14=19:30 on 07:30~19:30 => 0:00 (needs 07:29/19:31)'
+ $m1.Range('C5').Value2=729;$m1.Range('D5').Value2=1931
+ Near $m1.Range('F5').Value2 (122/1440) '비현업 B15=TRUE B13=07:30 B14=19:30 on 07:29~19:31 => 2:02'
+ $cfg.Range('B13').Value2=800;$cfg.Range('B14').Value2=1900;$cfg.Range('B15').Value2=$false
  # Holiday B6=아니오 with I=오전제외
  $m1.Range('C2').Value2=900;$m1.Range('D2').Value2=1200
  Check ($m1.Range('G2').Value2 -eq 1) '휴일 900~1200 meal=1'
