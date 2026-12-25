@@ -42,6 +42,54 @@ Public Sub SetupImportButton()
     End With
 End Sub
 
+Public Sub SetupConservativeCheckBox()
+    Dim ws As Worksheet
+    Dim tgt As Range
+    Dim cb As CheckBox
+    Dim cbName As String
+    Dim curVal As Boolean
+
+    Set ws = ThisWorkbook.Worksheets("설정")
+    Set tgt = ws.Range("B15")
+    cbName = "chkConservative"
+
+    If VarType(tgt.Value2) = vbBoolean Then
+        curVal = CBool(tgt.Value2)
+    Else
+        curVal = True
+        tgt.Value2 = True
+    End If
+    tgt.NumberFormat = ";;;"
+
+    On Error Resume Next
+    ws.CheckBoxes(cbName).Delete
+    On Error GoTo 0
+
+    Set cb = ws.CheckBoxes.Add( _
+        Left:=tgt.Left + 8, _
+        Top:=tgt.Top + 2, _
+        Width:=tgt.Width - 14, _
+        Height:=tgt.Height - 4 _
+    )
+    With cb
+        .name = cbName
+        .Caption = "적용 (±1분)"
+        .LinkedCell = "$B$15"
+        .Value = IIf(curVal, xlOn, xlOff)
+        .Placement = xlMoveAndSize
+        .OnAction = "V34OnConservativeToggle"
+    End With
+End Sub
+
+Public Sub V34OnConservativeToggle()
+    Dim ws As Worksheet
+    On Error Resume Next
+    Set ws = ThisWorkbook.Worksheets("설정")
+    ws.Range("B15").NumberFormat = ";;;"
+    ThisWorkbook.V34SyncConservativeState
+    On Error GoTo 0
+End Sub
+
 Public Sub ImportInsarangInteractive()
     Dim filePath As Variant
     Dim data As Variant
