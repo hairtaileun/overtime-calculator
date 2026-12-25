@@ -6,8 +6,8 @@ from pathlib import Path
 
 P=Path("2027초과v3.3.xlsm")
 NS={"x":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-VBA_SHA="c4d0d39cba80c38f7a066e83d965d6127867c05460d2b588501e32e93cb5954a"
-EXPECTED_SHA="3a277cae309ba6ede67d29a642090968e8c49fb73f48a272ec40e01706098b10"
+VBA_SHA="f167e2a03d074bc1875a41a0a2f8e21b31355df7ae367283c1a5a2e9923bd777"
+EXPECTED_SHA="6153cd96b937f8465fe91c3d893dacfc71fe3aca45ad1002c075ffaa2c66c0b5"
 def need(x,msg):
     if not x: raise AssertionError(msg)
     print("V33_AUDIT_PASS",msg)
@@ -128,6 +128,7 @@ def main():
                 vendors=[v(f"A{r}") for r in range(2,31) if v(f"A{r}")]
                 opts=[v(f"AA{r}") for r in range(2,2+len(vendors))]
                 need(vendors==opts and names.get("V33VendorOptions")==f"급량!$AA$2:$AA${len(vendors)+1}","compact-vendor-options")
+                need(any(int(c.get("min"))<=27<=int(c.get("max")) and c.get("hidden")=="1" for c in doc.findall("x:cols/x:col",NS)),"hidden-vendor-options-col")
                 need(all(f"V33M{m}K" in f("O2") and f"V33M{m}J" in f("O2") for m in range(1,13)),"all-ledger-month-anchors")
                 need(all(not v(f"{c}{r}") for c in "BCDEFGHIJKLMNQ" for r in range(2,31)),"clean-ledger")
             else:
@@ -161,6 +162,7 @@ def main():
                     need(v(f"B{r}")==("휴일" if holiday else "평일"),f"calendar-{m}-{r}")
                     count+=holiday;days+=1
                 need("설정!$B$14" in f(f"H{last+1}") and "설정!$B$15" in f("M1"),f"independent-settings-{m}")
+                need(f(f"F{last+1}")==f'SUM(F2:F{last})+IF(AND(설정!$B$13="정상",설정!$B$12="아니오"),TIME(10,0,0),0)',f"nonfield-fixed-10h-{m}")
         need(days==365 and count==119,"calendar-365-days-119-holidays")
     print("V33_AUDIT_RESULT",hashlib.sha256(P.read_bytes()).hexdigest(),P.stat().st_size)
 if __name__=="__main__":main()
