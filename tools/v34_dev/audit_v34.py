@@ -97,15 +97,17 @@ def main() -> None:
                 if c.attrib.get("t") == "e":
                     raise AssertionError(f"cached-error-{name}-{ref}")
 
-        # Verify 설정 B13:B18
+        # Verify 설정 B13:B19
         cfg_root = ET.fromstring(z.read(sheet_paths["설정"]))
         cfg_cells = {c.attrib["r"]: c for c in cfg_root.findall(".//m:sheetData/m:row/m:c", NS)}
-        need(cell_val(cfg_cells["A13"]) == "오전급량 기준시각", "cfg-A13")
-        need(cell_val(cfg_cells["A14"]) == "오후급량 기준시각", "cfg-A14")
-        need(cell_val(cfg_cells["B15"]) == "정상", "cfg-B15-ok")
+        need(cell_val(cfg_cells["A13"]) == "오전초과 기준시각", "cfg-A13")
+        need(cell_val(cfg_cells["A14"]) == "오후초과 기준시각", "cfg-A14")
+        need(cell_val(cfg_cells["A15"]) == "보수적 기준시각", "cfg-A15")
+        need(cfg_cells["B15"].attrib.get("t") == "b" and cell_val(cfg_cells["B15"]) == "1", "cfg-B15-true")
         need(cell_val(cfg_cells["B16"]) == "정상", "cfg-B16-ok")
         need(cell_val(cfg_cells["B17"]) == "정상", "cfg-B17-ok")
-        need(cell_val(cfg_cells["B18"]) == "2027", "cfg-B18-2027")
+        need(cell_val(cfg_cells["B18"]) == "정상", "cfg-B18-ok")
+        need(cell_val(cfg_cells["B19"]) == "2027", "cfg-B19-2027")
 
         # Verify all 12 monthly sheets
         for m in range(1, 13):
@@ -131,9 +133,9 @@ def main() -> None:
             f2 = cells["F2"].find("m:f", NS).text
             g2 = cells["G2"].find("m:f", NS).text
             h2 = cells["H2"].find("m:f", NS).text
-            need("-600" in f2 and "-60-" in f2 and "설정!$B$15" in f2, f"{name}-F2-v34")
-            need("설정!$B$13" in g2 and "설정!$B$16" in g2 and "오전제외" in g2, f"{name}-G2-v34")
-            need("설정!$B$14" in h2 and "설정!$B$16" in h2 and "오후제외" in h2, f"{name}-H2-v34")
+            need("-600" in f2 and "-60-" in f2 and "설정!$B$15" in f2 and "설정!$B$16" in f2, f"{name}-F2-v34")
+            need("설정!$B$13" in g2 and "설정!$B$15" in g2 and "설정!$B$17" in g2 and "오전제외" in g2, f"{name}-G2-v34")
+            need("설정!$B$14" in h2 and "설정!$B$15" in h2 and "설정!$B$17" in h2 and "오후제외" in h2, f"{name}-H2-v34")
 
             for col, expected_f in (("F", f2), ("G", g2), ("H", h2)):
                 for r in range(2, last + 1):
@@ -171,7 +173,7 @@ def main() -> None:
             need(cfs.get(f"K2:L{active_last}", 0) == 1, f"{name}-cf-KL-err")
 
             duty_f = cells[f"F{last+4}"].find("m:f", NS).text
-            need(f'(V33M{m}E="")' in duty_f and "설정!$B$15" in duty_f, f"{name}-duty-v34")
+            need(f'(V33M{m}E="")' in duty_f and "설정!$B$16" in duty_f, f"{name}-duty-v34")
 
             # Verify no color/style bleed from column H summary cells into I{last+1}:I{last+4}
             for r in range(last + 1, last + 5):
