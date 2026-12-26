@@ -19,6 +19,7 @@ try{
  Near $cfg.Range('B14').Value2 (19/24) '설정 B14=19:00'
  Check ([string]$cfg.Range('A15').Value2 -ceq '보수적 기준시각') '설정 A15 label'
  Check ($cfg.Range('B15').Value2 -eq $true -and $cfg.Range('B15').NumberFormat -ceq ';;;') '설정 B15=TRUE (hidden behind checkbox)'
+ Check ([string]$cfg.Range('F16').Value2 -ceq '적용' -and [string]$cfg.Range('G16').Value2 -ceq '적용') '설정 F16/G16 Korean 적용 label'
  Check ($cfg.CheckBoxes('chkConservative').Value -eq 1 -and $cfg.CheckBoxes('chkConservative').LinkedCell -ceq '$B$15') 'chkConservative checked & linked to $B$15'
  Check ([string]$cfg.Range('B16').Value2 -ceq '정상' -and [string]$cfg.Range('B17').Value2 -ceq '정상' -and [string]$cfg.Range('B18').Value2 -ceq '정상') '설정 B16:B18 정상'
  Check ($cfg.Range('B19').Value2 -eq 2027) '설정 B19=2027'
@@ -174,11 +175,52 @@ try{
  $m1.Range('C5').Value2=729;$m1.Range('D5').Value2=1931
  Near $m1.Range('F5').Value2 (122/1440) '비현업 B15=TRUE B13=07:30 B14=19:30 on 07:29~19:31 => 2:02'
  $cfg.Range('B13').Value2=800;$cfg.Range('B14').Value2=1900;$cfg.Range('B15').Value2=$false
- # Holiday B6=아니오 with I=오전제외
+ # Holiday B6=아니오: I dropdown allows ONLY 모두제외 (rejects 오전제외/오후제외)
+ Check ($m1.Range('I2').Validation.Formula1 -ceq '모두제외') 'holiday 1월!I2 DV is 모두제외 only'
+ Check ($m1.Range('I5').Validation.Formula1 -ceq '오전제외,오후제외,모두제외') 'weekday 1월!I5 DV has 3 options'
  $m1.Range('C2').Value2=900;$m1.Range('D2').Value2=1200
  Check ($m1.Range('G2').Value2 -eq 1) '휴일 900~1200 meal=1'
  $m1.Range('I2').Value2='오전제외'
- Check ($m1.Range('G2').Value2 -eq 0) '휴일 900~1200 I=오전제외 => meal=0'
+ Check ([string]::IsNullOrEmpty([string]$m1.Range('I2').Value2) -and $m1.Range('G2').Value2 -eq 1) '휴일 I=오전제외 rejected & rolled back'
+ $m1.Range('I2').Value2='오후제외'
+ Check ([string]::IsNullOrEmpty([string]$m1.Range('I2').Value2) -and $m1.Range('G2').Value2 -eq 1) '휴일 I=오후제외 rejected & rolled back'
+ $m1.Range('I2').Value2='모두제외'
+ Check ([string]$m1.Range('I2').Value2 -ceq '모두제외' -and $m1.Range('G2').Value2 -eq 0) '휴일 900~1200 I=모두제외 => meal=0'
+ # Flipping weekday B5->휴일 clears 오전제외 and switches I5 DV to 모두제외; flipping back restores 3 options
+ $m1.Range('I5').Value2='오전제외'
+ $m1.Range('B5').Value2='휴일'
+ Check ($null -eq $m1.Range('I5').Value2 -and $m1.Range('I5').Validation.Formula1 -ceq '모두제외') 'B5->휴일 clears 오전제외 & updates I5 DV to 모두제외'
+ $m1.Range('B5').Value2='평일'
+ Check ($m1.Range('I5').Validation.Formula1 -ceq '오전제외,오후제외,모두제외') 'B5->평일 restores I5 DV to 3 options'
+ # Weekday meal clamping to recognized window [B4, B5]
+ $cfg.Range('B5').Value2=1830;$m1.Range('C5').Value2=900;$m1.Range('D5').Value2=1930
+ Near $m1.Range('F5').Value2 0 'B5=18:30 clamps F=0'
+ Check ($m1.Range('H5').Value2 -eq 0) 'B5=18:30 clamps afternoon meal H=0'
+ $cfg.Range('B5').Value2=2300;$cfg.Range('B4').Value2=830;$m1.Range('C5').Value2=700;$m1.Range('D5').Value2=1800
+ Near $m1.Range('F5').Value2 0 'B4=08:30 clamps F=0'
+ Check ($m1.Range('G5').Value2 -eq 0) 'B4=08:30 clamps morning meal G=0'
+ $cfg.Range('B4').Value2=600;$m1.Range('C5').Value2=400;$m1.Range('D5').Value2=500
+ Check ($m1.Range('G5').Value2 -eq 0) 'work 04:00~05:00 before B4=06:00 => G=0'
+ $m1.Range('C5:D5').ClearContents()|Out-Null
+ $m1.Range('C5').Value2=2310;$m1.Range('D5').Value2=2350
+ Check ($m1.Range('H5').Value2 -eq 0) 'work 23:10~23:50 after B5=23:00 => H=0'
+ # Immediate rollback of header row A1:L1 and summary labels E33:E36, G33:G36
+ $m1.Range('I1').Value2='훼손테스트'
+ Check ([string]$m1.Range('I1').Value2 -ceq '급량조정') '1월!I1 immediate rollback'
+ $m1.Range('B1').Value2='훼손테스트'
+ Check ([string]$m1.Range('B1').Value2 -ceq '휴일여부') '1월!B1 immediate rollback'
+ $m1.Range('E33').Value2='훼손테스트'
+ Check ([string]$m1.Range('E33').Value2 -ceq '인정초근') '1월!E33 immediate rollback'
+ $m1.Range('G33').Value2='훼손테스트'
+ Check ([string]$m1.Range('G33').Value2 -ceq '인정급량') '1월!G33 immediate rollback'
+ $m1.Range('E36').Value2='훼손테스트'
+ Check ([string]$m1.Range('E36').Formula -ceq '=IF(설정!$B$6="예","휴근","")') '1월!E36 formula immediate rollback'
+ Check ($xl.Run('V33LayoutIntact',$m1,1)) '1월 V33LayoutIntact remains True after label edits'
+ # Korean text normalization on B15 (미적용 -> FALSE, 적용 -> TRUE)
+ $cfg.Range('B15').Value2='미적용'
+ Check ($cfg.Range('B15').Value2 -eq $false -and $cfg.CheckBoxes('chkConservative').Value -eq -4146) 'B15 미적용 -> FALSE'
+ $cfg.Range('B15').Value2='적용'
+ Check ($cfg.Range('B15').Value2 -eq $true -and $cfg.CheckBoxes('chkConservative').Value -eq 1) 'B15 적용 -> TRUE'
  $m1.Range('C2:E2,I2,C5:E5,I5').ClearContents()|Out-Null
 
  # Restore 현업 preset F2:F16 -> B1 for Improvement #4 test
@@ -339,6 +381,9 @@ try{
   Check ($xl.Run('V33LayoutIntact',$sh,$m)) "2028 ${m}월 V33LayoutIntact"
  }
  Check ($null -eq $m2.Range('E30').Value2 -and $null -eq $m2.Range('I30').Value2) '2028 2/29 E30 & I30 blank'
+ # 2028-01-01 is Saturday (휴일), 2028-01-03 is Monday (평일) -> I DV synced to 2028 calendar!
+ Check ([string]$m1.Range('B2').Value2 -ceq '휴일' -and $m1.Range('I2').Validation.Formula1 -ceq '모두제외') '2028 1/1 holiday I2 DV=모두제외'
+ Check ([string]$m1.Range('B4').Value2 -ceq '평일' -and $m1.Range('I4').Validation.Formula1 -ceq '오전제외,오후제외,모두제외') '2028 1/3 weekday I4 DV=3 options'
  Near $cfg.Range('B13').Value2 (8/24) '2028 reset preserved B13'
  Near $cfg.Range('B14').Value2 (19/24) '2028 reset preserved B14'
  Check ($cfg.Range('B15').Value2 -eq $true -and $cfg.CheckBoxes('chkConservative').Value -eq 1) '2028 reset preserved B15=TRUE'
@@ -349,6 +394,8 @@ try{
  # 7. Zero text clipping across all non-empty cells in 설정!A1:K60 + verify updated H4/H10/E57/E59
  Check ([string]$cfg.Range('H4').Value2 -like '*F2:F16*' -and [string]$cfg.Range('H10').Value2 -like '*B16:B18*' -and [string]$cfg.Range('H10').Value2 -like '*B19*') '설정 H4/H10 updated to v3.4 cells'
  Check ([string]$cfg.Range('E57').Value2 -like '*날짜 정렬*' -and [string]$cfg.Range('E59').Value2 -ceq '8. 인사랑 가져오기') '설정 E57 restored & E59 section 8 added'
+ Check ([string]$cfg.Range('E36').Value2 -like '*기본 1시간 공제 없이*' -and [string]$cfg.Range('E36').Value2 -like '*모두제외*') '설정 E36 holiday deduction & 모두제외 note'
+ Check ([string]$cfg.Range('F30').Value2 -like '*휴일은 모두제외*') '설정 F30 holiday 모두제외 note'
  $probe=$xl.Workbooks.Add();$scratch=$probe.Worksheets.Item(1)
  $seen=New-Object 'System.Collections.Generic.HashSet[string]'
  for($row=1;$row -le 60;$row++){

@@ -104,6 +104,7 @@ def main() -> None:
         need(cell_val(cfg_cells["A14"]) == "오후초과 기준시각", "cfg-A14")
         need(cell_val(cfg_cells["A15"]) == "보수적 기준시각", "cfg-A15")
         need(cfg_cells["B15"].attrib.get("t") == "b" and cell_val(cfg_cells["B15"]) == "1", "cfg-B15-true")
+        need(cell_val(cfg_cells["F16"]) == "적용" and cell_val(cfg_cells["G16"]) == "적용", "cfg-F16-G16-korean")
         need(cell_val(cfg_cells["B16"]) == "정상", "cfg-B16-ok")
         need(cell_val(cfg_cells["B17"]) == "정상", "cfg-B17-ok")
         need(cell_val(cfg_cells["B18"]) == "정상", "cfg-B18-ok")
@@ -134,8 +135,8 @@ def main() -> None:
             g2 = cells["G2"].find("m:f", NS).text
             h2 = cells["H2"].find("m:f", NS).text
             need("-600" in f2 and "-60-" in f2 and "설정!$B$15" in f2 and "설정!$B$16" in f2, f"{name}-F2-v34")
-            need("설정!$B$13" in g2 and "설정!$B$15" in g2 and "설정!$B$17" in g2 and "오전제외" in g2, f"{name}-G2-v34")
-            need("설정!$B$14" in h2 and "설정!$B$15" in h2 and "설정!$B$17" in h2 and "오후제외" in h2, f"{name}-H2-v34")
+            need("설정!$B$13" in g2 and "설정!$B$15" in g2 and "설정!$B$17" in g2 and "설정!$B$4" in g2 and "설정!$B$5" in g2 and "오전제외" in g2, f"{name}-G2-v34")
+            need("설정!$B$14" in h2 and "설정!$B$15" in h2 and "설정!$B$17" in h2 and "설정!$B$5" in h2 and "설정!$B$4" in h2 and "오후제외" in h2, f"{name}-H2-v34")
 
             for col, expected_f in (("F", f2), ("G", g2), ("H", h2)):
                 for r in range(2, last + 1):
@@ -148,14 +149,36 @@ def main() -> None:
 
             dvs = root.findall(".//m:dataValidations/m:dataValidation", NS)
             dv_by_sqref = {dv.attrib.get("sqref", ""): dv for dv in dvs}
-            for col in ("C", "D", "E", "I", "K", "L"):
+            for col in ("C", "D", "E", "K", "L"):
                 sq = f"{col}2:{col}{active_last}"
                 need(sq in dv_by_sqref, f"{name}-dv-{sq}")
                 f1 = dv_by_sqref[sq].find("m:formula1", NS).text
                 if col in ("C", "D", "E"):
                     need("2359" in f1 and "0.0000001" in f1, f"{name}-dv-shorthand-{sq}")
-                if col == "I":
-                    need("오전제외,오후제외,모두제외" in f1 and dv_by_sqref[sq].attrib.get("allowBlank") == "1", f"{name}-dv-I")
+            # Column I has split list DVs: weekdays -> 오전제외,오후제외,모두제외; holidays -> 모두제외
+            i_dv_rows = {}
+            for dv in dvs:
+                f1_el = dv.find("m:formula1", NS)
+                if f1_el is None or not f1_el.text:
+                    continue
+                f1 = f1_el.text
+                for token in dv.attrib.get("sqref", "").split():
+                    if token.startswith("I"):
+                        need(dv.attrib.get("allowBlank") == "1", f"{name}-dv-I-allowBlank")
+                        if ":" in token:
+                            a_ref, b_ref = token.split(":")
+                            r1, r2 = int(a_ref[1:]), int(b_ref[1:])
+                        else:
+                            r1 = r2 = int(token[1:])
+                        for rr in range(r1, r2 + 1):
+                            i_dv_rows[rr] = f1
+            for rr in range(2, active_last + 1):
+                need(rr in i_dv_rows, f"{name}-dv-I-row-{rr}-present")
+                is_hol = cell_val(cells[f"B{rr}"]) == "휴일"
+                if is_hol:
+                    need("모두제외" in i_dv_rows[rr] and "오전제외" not in i_dv_rows[rr], f"{name}-dv-I-hol-{rr} got={i_dv_rows[rr]}")
+                else:
+                    need("오전제외,오후제외,모두제외" in i_dv_rows[rr], f"{name}-dv-I-wk-{rr} got={i_dv_rows[rr]}")
 
             # Verify clean conditional formatting (no amber warning CF on G/H; 1 red-error CF on I & K:L)
             cfs = {}
