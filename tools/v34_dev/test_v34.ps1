@@ -355,10 +355,15 @@ try{
  Near $m9.Range('F5').Value2 (5/24) '비현업 휴일 09:00~15:00 제외60 -> F=5:00'
  Remove-Item -LiteralPath $tmpNf -Force -ErrorAction SilentlyContinue
 
- # Verify fill mode skips existing days
+ # Verify fill mode skips existing days & already-open Insarang file stays open after preview/import
  $cfg.Range('B12').Value2='예';$cfg.Range('B6').Value2='예'
  $m8.Range('C19').Value2=830
+ $openIns=$xl.Workbooks.Open($tmpIns,0,$true)
  $sumFill=[string]$xl.Run("'$($wb.Name)'!V34ImportInsarangCore",$tmpIns,'EMP001|테스터A','fill',$true,$true,$false)
+ $stillOpen=$false
+ foreach($w in $xl.Workbooks){if($w.FullName -ieq $tmpIns){$stillOpen=$true;break}}
+ Check $stillOpen 'already-open Insarang workbook stays open after import'
+ $openIns.Close($false);$openIns=$null
  Near $m8.Range('C19').Value2 (8.5/24) 'insarang fill mode kept existing 8/18'
  Check ($sumFill.Contains('기존기록 유지 18건')) "insarang fill skipped 18 existing ($sumFill)"
 

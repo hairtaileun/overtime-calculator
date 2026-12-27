@@ -1328,5 +1328,28 @@ End Sub
  $probe.Close($false);$probe=$null
  $wb.Activate();$s.Activate();$s.Range('B1').Select();$xl.ActiveWindow.ScrollRow=1;$xl.ActiveWindow.ScrollColumn=1
  $wb.Save();$wb.Close($false);$wb=$null
- Write-Host "BUILT_V34 $((Get-FileHash -LiteralPath $Workbook).Hash) SIZE $((Get-Item -LiteralPath $Workbook).Length)"
-}catch{Write-Host $_.InvocationInfo.PositionMessage;Write-Host $_.ScriptStackTrace;throw}finally{if($probe){$probe.Close($false)};if($wb){$wb.Close($false)};$xl.Quit();[void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl)}
+}catch{Write-Host $_.InvocationInfo.PositionMessage;Write-Host $_.ScriptStackTrace;throw}finally{if($probe){$probe.Close($false)};if($wb){$wb.Close($false)};$xl.Quit();[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($xl);[GC]::Collect();[GC]::WaitForPendingFinalizers()}
+
+# Sanitize public-repo OOXML metadata (remove local x15ac:absPath & personal lastModifiedBy)
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$utf8NoBom=[Text.UTF8Encoding]::new($false)
+$zip=[IO.Compression.ZipFile]::Open((Resolve-Path -LiteralPath $Workbook).Path,[IO.Compression.ZipArchiveMode]::Update)
+try{
+ $coreEntry=$zip.GetEntry('docProps/core.xml')
+ if($null -ne $coreEntry){
+  $sr=[IO.StreamReader]::new($coreEntry.Open(),[Text.Encoding]::UTF8);$coreXml=$sr.ReadToEnd();$sr.Dispose()
+  $coreXml=[regex]::Replace($coreXml,'<cp:lastModifiedBy>.*?</cp:lastModifiedBy>','<cp:lastModifiedBy>user</cp:lastModifiedBy>',[Text.RegularExpressions.RegexOptions]::Singleline)
+  $coreEntry.Delete()
+  $newCore=$zip.CreateEntry('docProps/core.xml',[IO.Compression.CompressionLevel]::Optimal)
+  $sw=[IO.StreamWriter]::new($newCore.Open(),$utf8NoBom);$sw.Write($coreXml);$sw.Dispose()
+ }
+ $wbEntry=$zip.GetEntry('xl/workbook.xml')
+ if($null -ne $wbEntry){
+  $sr=[IO.StreamReader]::new($wbEntry.Open(),[Text.Encoding]::UTF8);$wbXml=$sr.ReadToEnd();$sr.Dispose()
+  $wbXml=[regex]::Replace($wbXml,'<mc:AlternateContent[^>]*>\s*<mc:Choice\s+Requires="x15">\s*<x15ac:absPath\b[^>]*/>\s*</mc:Choice>\s*</mc:AlternateContent>','',[Text.RegularExpressions.RegexOptions]::Singleline)
+  $wbEntry.Delete()
+  $newWb=$zip.CreateEntry('xl/workbook.xml',[IO.Compression.CompressionLevel]::Optimal)
+  $sw=[IO.StreamWriter]::new($newWb.Open(),$utf8NoBom);$sw.Write($wbXml);$sw.Dispose()
+ }
+}finally{$zip.Dispose()}
+Write-Host "BUILT_V34 $((Get-FileHash -LiteralPath $Workbook).Hash) SIZE $((Get-Item -LiteralPath $Workbook).Length)"

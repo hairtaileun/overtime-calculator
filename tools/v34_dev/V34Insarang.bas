@@ -157,8 +157,14 @@ Public Sub ImportInsarangInteractive()
     genYear = V33GeneratedYearValue()
     allowYearMismatch = False
     If minYear <> genYear Or maxYear <> genYear Then
+        Dim yearLabel As String
+        If minYear = maxYear Then
+            yearLabel = CStr(minYear) & "년"
+        Else
+            yearLabel = CStr(minYear) & "~" & CStr(maxYear) & "년"
+        End If
         resp = MsgBox( _
-            "선택한 파일의 근무연도(" & CStr(minYear) & "년)가 현재 통합문서 기준년도(" & CStr(genYear) & "년)와 다릅니다." & vbCrLf & _
+            "선택한 파일의 근무연도(" & yearLabel & ")가 현재 통합문서 기준년도(" & CStr(genYear) & "년)와 다릅니다." & vbCrLf & _
             "월·일 기준으로 현재 통합문서에 반영할까요?" & vbCrLf & _
             "(기준년도를 먼저 바꾸려면 '아니오'를 누른 뒤 설정!B1 재생성을 실행하세요.)", _
             vbYesNo + vbQuestion + vbDefaultButton2, "인사랑 가져오기 - 연도 확인")
@@ -247,6 +253,8 @@ End Function
 
 Private Function V34ReadInsarangData(ByVal filePath As String, ByRef outData As Variant, ByRef outCols As Object) As Boolean
     Dim srcWb As Workbook
+    Dim openWb As Workbook
+    Dim openedByUs As Boolean
     Dim srcSh As Worksheet
     Dim priorEvents As Boolean
     Dim priorAlerts As Boolean
@@ -267,12 +275,24 @@ Private Function V34ReadInsarangData(ByVal filePath As String, ByRef outData As 
     Application.DisplayAlerts = False
     Application.ScreenUpdating = False
 
-    Set srcWb = Workbooks.Open(Filename:=filePath, UpdateLinks:=0, ReadOnly:=True, IgnoreReadOnlyRecommended:=True)
+    For Each openWb In Application.Workbooks
+        If StrComp(openWb.FullName, filePath, vbTextCompare) = 0 Then
+            Set srcWb = openWb
+            Exit For
+        End If
+    Next openWb
+    If srcWb Is Nothing Then
+        Set srcWb = Workbooks.Open(Filename:=filePath, UpdateLinks:=0, ReadOnly:=True, IgnoreReadOnlyRecommended:=True)
+        openedByUs = True
+    End If
     Set srcSh = srcWb.Worksheets(1)
     Set ur = srcSh.UsedRange
     If ur.Rows.Count < 2 Or ur.Columns.Count < 3 Then GoTo Cleanup
     raw = ur.Value2
-    srcWb.Close SaveChanges:=False
+    If openedByUs Then
+        srcWb.Close SaveChanges:=False
+        openedByUs = False
+    End If
     Set srcWb = Nothing
 
     maxR = UBound(raw, 1)
@@ -313,7 +333,7 @@ Private Function V34ReadInsarangData(ByVal filePath As String, ByRef outData As 
     End If
 
 Cleanup:
-    If Not srcWb Is Nothing Then
+    If openedByUs And Not srcWb Is Nothing Then
         On Error Resume Next
         srcWb.Close SaveChanges:=False
         On Error GoTo 0
@@ -770,7 +790,7 @@ NextRow:
 End Sub
 
 Private Function V34FindMissingInRange(ByVal records As Object, ByVal minDt As Date, ByVal maxDt As Date, ByVal genYear As Long) As String
-    Dim curDt As Date, mappedDt As Date, k As String
+    Dim curDt As Date, k As String
     Dim m As Long, d As Long, sh As Worksheet, lastRow As Long, r As Long
     Dim cnt As Long, listStr As String
 
@@ -1175,6 +1195,7 @@ Failed:
         For Each mKey In monthsTouched.Keys
             m = CLng(mKey)
             ThisWorkbook.Worksheets(CStr(m) & "월").Range("A1:N" & (endRows(m) + 4)).Formula2 = snapshots(m)
+            V34ApplyMealOverrideDV ThisWorkbook.Worksheets(CStr(m) & "월"), endRows(m)
         Next mKey
         Application.Calculation = oldCalc
         Application.Calculate
