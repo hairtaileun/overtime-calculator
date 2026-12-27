@@ -93,14 +93,28 @@ def main() -> None:
 
         for name in EXPECTED_SHEETS:
             root = ET.fromstring(z.read(sheet_paths[name]))
-            need(root.find(".//m:sheetViews/m:sheetView/m:pane", NS) is None, f"no-freeze-{name}")
+            pane = root.find(".//m:sheetViews/m:sheetView/m:pane", NS)
+            if name == "설정":
+                need(pane is None, f"no-freeze-{name}")
+            else:
+                need(pane is not None and pane.attrib.get("state") == "frozen" and pane.attrib.get("ySplit") == "1", f"freeze-row1-{name}")
             for c in root.findall(".//m:sheetData/m:row/m:c", NS):
                 ref = c.attrib.get("r", "")
+                need("cm" not in c.attrib, f"no-dynamic-array-cm-{name}-{ref}")
                 f_el = c.find("m:f", NS)
                 if f_el is not None and f_el.text:
                     need("#REF!" not in f_el.text, f"no-broken-ref-{name}-{ref}")
+                    need("_xlfn." not in f_el.text, f"no-xlfn-{name}-{ref}")
                 if c.attrib.get("t") == "e":
                     raise AssertionError(f"cached-error-{name}-{ref}")
+
+        # Verify generalized sample vendors on 급량
+        led_root = ET.fromstring(z.read(sheet_paths["급량"]))
+        led_cells = {c.attrib["r"]: c for c in led_root.findall(".//m:sheetData/m:row/m:c", NS)}
+        need(cell_val(led_cells.get("A2")) == "구내식당(예시)", "led-A2-generic")
+        need(cell_val(led_cells.get("A3")) == "인근식당(예시)", "led-A3-generic")
+        for r in range(4, 9):
+            need(cell_val(led_cells.get(f"A{r}")) is None, f"led-A{r}-blank")
 
         # Verify 설정 B13:B19
         cfg_root = ET.fromstring(z.read(sheet_paths["설정"]))
@@ -201,7 +215,7 @@ def main() -> None:
             need(cfs.get(f"K2:L{active_last}", 0) == 1, f"{name}-cf-KL-err")
 
             duty_f = cells[f"F{last+4}"].find("m:f", NS).text
-            need(f'(V33M{m}E="")' in duty_f and "설정!$B$16" in duty_f, f"{name}-duty-v34")
+            need("COUNTIFS(" in duty_f and f"V33M{m}E" in duty_f and "설정!$B$16" in duty_f, f"{name}-duty-v34")
 
             # Verify no color/style bleed from column H summary cells into I{last+1}:I{last+4}
             for r in range(last + 1, last + 5):

@@ -33,8 +33,20 @@ function Build-H-Formula([int]$m){
 }
 function Build-Duty-Formula([int]$m){
  $a="V33M${m}A";$b="V33M${m}B";$c="V33M${m}C";$d="V33M${m}D";$e="V33M${m}E"
- $eOk="(($e="""")+(($e<>"""")*IFERROR(($e*1=$e)*($e>=0)*($e<1)*(ABS($e*1440-ROUND($e*1440,0))<0.0000001),0)))"
- return "=IF(설정!`$B`$6<>""예"","""",IF(설정!`$B`$16<>""정상"",""설정 오류"",SUMPRODUCT(IFERROR(($a>0)*($a*1=$a)*(INT($a)=$a)*(YEAR($a)=V33GeneratedYear)*(MONTH($a)=$m)*($b=""휴일"")*($c<>"""")*($c*1=$c)*($c>=0)*($c<1)*(ABS($c*1440-ROUND($c*1440,0))<0.0000001)*($c<=TIME(9,0,0))*($d<>"""")*($d*1=$d)*($d>=TIME(18,0,0))*($d<1)*(ABS($d*1440-ROUND($d*1440,0))<0.0000001)*$eOk,0))))"
+ $d1="DATE(V33GeneratedYear,$m,1)";$d2="DATE(V33GeneratedYear,$($m+1),0)"
+ $base="$a,"">=""&$d1,$a,""<=""&$d2,$b,""휴일"",$c,"">=0"",$c,""<=""&TIME(9,0,0),$d,"">=""&TIME(18,0,0),$d,""<1"""
+ return "=IF(설정!`$B`$6<>""예"","""",IF(설정!`$B`$16<>""정상"",""설정 오류"",COUNTIFS($base,$e,"""")+COUNTIFS($base,$e,"">=0"",$e,""<1"")))"
+}
+function Build-Ledger-O-Formula([int]$r){
+ $pieces=@()
+ for($m=1;$m -le 12;$m++){
+  $j="V33M${m}J";$k="V33M${m}K";$dt="V33M${m}A"
+  $pieces+="SUMPRODUCT(--(($j&"""")=(A$r&"""")),--ISNUMBER($dt),--($dt>=DATE(V33GeneratedYear,$m,1)),--($dt<=DATE(V33GeneratedYear,$($m+1),0)),--ISNUMBER($k),--($k>=0),$k)"
+ }
+ return "=IFERROR(IF(A$r="""",IF(COUNTA(B${r}:N$r,Q$r)>0,""사용처 누락"",""""),IF(OR(LEN(TRIM(SUBSTITUTE(A$r,CHAR(160),"" "")))=0,LEN(A$r)>255),""사용처 오류"",IF(SUMPRODUCT(--((V33Vendors&"""")=(A$r&"""")))<>1,""중복"",SUM(" + ($pieces -join ',') + ")))),""사용처 오류"")"
+}
+function Build-Ledger-P-Formula([int]$r){
+ return "=IFERROR(IF(A$r="""",IF(COUNTA(B${r}:N$r,Q$r)>0,""사용처 누락"",""""),IF(COUNT(O$r)<>1,O$r,IF(OR(COUNTA(B${r}:N$r)<>COUNT(B${r}:N$r),MIN(B${r}:N$r)<0),""금액 오류"",IF(SUMPRODUCT(--(B${r}:N$r<>""""),--(INT(B${r}:N$r)<>B${r}:N$r))>0,""금액 오류"",SUM(B${r}:N$r)-O$r)))),""금액 오류"")"
 }
 function Vba-String-Expr([string]$s,[int]$chunk=180){
  $parts=@()
@@ -136,13 +148,17 @@ try {
    $bk=$sh.Range('K1:L1').Borders.Item($edge);$bk.LineStyle=1;$bk.Weight=2;$bk.Color=0
   }
 
-  # Apply v3.4 F/G/H/Duty formulas
-  $sh.Range("F2:F$last").Formula2=(Build-F-Formula $m)
-  $sh.Range("G2:G$last").Formula2=(Build-G-Formula $m)
-  $sh.Range("H2:H$last").Formula2=(Build-H-Formula $m)
-  $sh.Range("F$($last+4)").Formula2=(Build-Duty-Formula $m)
+  # Apply v3.4 F/G/H/Duty formulas via standard .Formula (Excel 2016+ non-dynamic-array)
+  $sh.Range("F2:F$last").Formula=(Build-F-Formula $m)
+  $sh.Range("G2:G$last").Formula=(Build-G-Formula $m)
+  $sh.Range("H2:H$last").Formula=(Build-H-Formula $m)
+  $sh.Range("F$($last+4)").Formula=(Build-Duty-Formula $m)
+  if($m % 3 -eq 0){
+   $sh.Range("F$($last+2)").Formula=[string]$sh.Range("F$($last+2)").Formula
+   $sh.Range("F$($last+3)").Formula=[string]$sh.Range("F$($last+3)").Formula
+  }
 
-  # Rebuild all 4 FormatConditions cleanly on A2:L{last} (no amber warning CF)
+  # Rebuild all 4 FormatConditions cleanly on A2:L{last} (no amber warning CF, Excel 2016 safe)
   $sh.Range("A2:L$last").FormatConditions.Delete()
   $fc=$sh.Range("A2:A$activeLast").FormatConditions.Add(2,$null,'=AND($A2<>"",$B2="휴일")')
   $fc.Interior.Color=0x00FFFF;$fc.Font.Color=0x0000FF;$fc.StopIfTrue=$true
@@ -150,8 +166,25 @@ try {
   $fc.Interior.Color=0xE1E4FC;$fc.Font.Color=0x202099;$fc.StopIfTrue=$true
   $fc=$sh.Range("I2:I$activeLast").FormatConditions.Add(2,$null,'=IFERROR(AND($I2<>"",IF($B2="휴일",$I2<>"모두제외",AND($I2<>"오전제외",$I2<>"오후제외",$I2<>"모두제외"))),TRUE)')
   $fc.Interior.Color=0xE1E4FC;$fc.Font.Color=0x202099;$fc.StopIfTrue=$true
-  $fc=$sh.Range("K2:L$activeLast").FormatConditions.Add(2,$null,'=IFERROR(OR(AND($L2<>"",OR($K2="",$A2="",COUNT($L2)<>1,$L2<0,$L2<>INT($L2))),AND($K2<>"",SUMPRODUCT(--IFERROR((V33Vendors&"")=($K2&""),FALSE))<>1)),TRUE)')
+  $fc=$sh.Range("K2:L$activeLast").FormatConditions.Add(2,$null,'=IFERROR(OR(AND($L2<>"",OR($K2="",$A2="",COUNT($L2)<>1,$L2<0,$L2<>INT($L2))),AND($K2<>"",SUMPRODUCT(--((V33Vendors&"")=($K2&"")))<>1)),TRUE)')
   $fc.Interior.Color=0xE1E4FC;$fc.Font.Color=0x202099;$fc.StopIfTrue=$true
+ }
+
+ # ============================================================================
+ # 2b. Generalize 급량 sample vendors & rewrite O2:P30 to Excel 2016 non-CSE .Formula
+ # ============================================================================
+ $led=$wb.Worksheets.Item('급량')
+ $ledLast=$led.ListObjects.Item('V33Ledger').Range.Rows.Count
+ $led.Range("A2:N$ledLast,Q2:Q$ledLast").ClearContents()|Out-Null
+ $led.Range('A2').Value2='구내식당(예시)'
+ $led.Range('A3').Value2='인근식당(예시)'
+ $led.Range('AA2:AA30').ClearContents()|Out-Null
+ $led.Range('AA2').Formula="'구내식당(예시)"
+ $led.Range('AA3').Formula="'인근식당(예시)"
+ $wb.Names.Item('V33VendorOptions').RefersTo="='급량'!`$AA`$2:`$AA`$3"
+ for($lr=2;$lr -le $ledLast;$lr++){
+  $led.Cells.Item($lr,15).Formula=(Build-Ledger-O-Formula $lr)
+  $led.Cells.Item($lr,16).Formula=(Build-Ledger-P-Formula $lr)
  }
 
  # ============================================================================
@@ -168,10 +201,44 @@ try {
  $cl.DeleteLines(1,$cl.CountOfLines);$cl.AddFromString($clSrc)
 
  # ============================================================================
- # 4. Update Module1 (V33RequestReset, V33ApplyReset, V33RestoreMonth)
+ # 4. Update Module1 (V33SetLedgerFormula Excel 2016 compat, V33ApplyReset, V33RestoreMonth)
  # ============================================================================
  $mod=$wb.VBProject.VBComponents.Item('Module1').CodeModule
  $mSrc=[string]$mod.Lines(1,$mod.CountOfLines)
+ $oldSetLed=(@'
+Public Sub V33SetLedgerFormula(ByVal sh As Worksheet, ByVal r As Long)
+    Dim m As Long, lastRow As Long, a As String, ref As String, pieces As String, j As String, k As String, dt As String, guard As String
+    a = "A" & r
+    For m = 1 To 12
+        Select Case m
+            Case 2: lastRow = 30
+            Case 4, 6, 9, 11: lastRow = 31
+            Case Else: lastRow = 32
+        End Select
+        ref = "'" & m & "월'!$"
+        j = "V33M" & m & "J": k = "V33M" & m & "K": dt = "V33M" & m & "A"
+        If m > 1 Then pieces = pieces & ","
+        guard = "(" & dt & ">0)*(" & dt & "*1=" & dt & ")*(INT(" & dt & ")=" & dt & ")*(YEAR(" & dt & ")=V33GeneratedYear)*(MONTH(" & dt & ")=" & m & ")*(" & k & "<>"""")*(" & k & "*1=" & k & ")*(" & k & ">=0)*(INT(" & k & ")=" & k & ")"
+        pieces = pieces & "SUMPRODUCT(--IFERROR((" & j & "&"""")=(" & a & "&""""),FALSE),IFERROR(" & guard & ",0),IFERROR(" & k & "*1,0))"
+    Next m
+    sh.Cells(r, 15).Formula2 = "=IFERROR(IF(" & a & "="""",IF(COUNTA(B" & r & ":N" & r & ",Q" & r & ")>0,""사용처 누락"",""""),IF(OR(LEN(TRIM(SUBSTITUTE(" & a & ",CHAR(160),"" "")))=0,LEN(" & a & ")>255),""사용처 오류"",IF(SUMPRODUCT(--IFERROR((V33Vendors&"""")=(" & a & "&""""),FALSE))<>1,""중복"",SUM(" & pieces & ")))),""사용처 오류"")"
+    sh.Cells(r, 16).Formula2 = "=IFERROR(IF(" & a & "="""",IF(COUNTA(B" & r & ":N" & r & ",Q" & r & ")>0,""사용처 누락"",""""),IF(COUNT(O" & r & ")<>1,O" & r & ",IF(OR(COUNTA(B" & r & ":N" & r & ")<>COUNT(B" & r & ":N" & r & "),MIN(B" & r & ":N" & r & ")<0,SUMPRODUCT(--(B" & r & ":N" & r & "<>""""),--(INT(IFERROR(B" & r & ":N" & r & "*1,0))<>IFERROR(B" & r & ":N" & r & "*1,0)))>0),""금액 오류"",SUM(B" & r & ":N" & r & ")-O" & r & "))),""금액 오류"")"
+End Sub
+'@ -replace "\r?\n","`r`n")
+ $newSetLed=(@'
+Public Sub V33SetLedgerFormula(ByVal sh As Worksheet, ByVal r As Long)
+    Dim m As Long, a As String, pieces As String, j As String, k As String, dt As String
+    a = "A" & r
+    For m = 1 To 12
+        j = "V33M" & m & "J": k = "V33M" & m & "K": dt = "V33M" & m & "A"
+        If m > 1 Then pieces = pieces & ","
+        pieces = pieces & "SUMPRODUCT(--((" & j & "&"""")=(" & a & "&"""")),--ISNUMBER(" & dt & "),--(" & dt & ">=DATE(V33GeneratedYear," & m & ",1)),--(" & dt & "<=DATE(V33GeneratedYear," & (m + 1) & ",0)),--ISNUMBER(" & k & "),--(" & k & ">=0)," & k & ")"
+    Next m
+    sh.Cells(r, 15).Formula = "=IFERROR(IF(" & a & "="""",IF(COUNTA(B" & r & ":N" & r & ",Q" & r & ")>0,""사용처 누락"",""""),IF(OR(LEN(TRIM(SUBSTITUTE(" & a & ",CHAR(160),"" "")))=0,LEN(" & a & ")>255),""사용처 오류"",IF(SUMPRODUCT(--((V33Vendors&"""")=(" & a & "&"""")))<>1,""중복"",SUM(" & pieces & ")))),""사용처 오류"")"
+    sh.Cells(r, 16).Formula = "=IFERROR(IF(" & a & "="""",IF(COUNTA(B" & r & ":N" & r & ",Q" & r & ")>0,""사용처 누락"",""""),IF(COUNT(O" & r & ")<>1,O" & r & ",IF(OR(COUNTA(B" & r & ":N" & r & ")<>COUNT(B" & r & ":N" & r & "),MIN(B" & r & ":N" & r & ")<0),""금액 오류"",IF(SUMPRODUCT(--(B" & r & ":N" & r & "<>""""),--(INT(B" & r & ":N" & r & ")<>B" & r & ":N" & r & "))>0,""금액 오류"",SUM(B" & r & ":N" & r & ")-O" & r & ")))),""금액 오류"")"
+End Sub
+'@ -replace "\r?\n","`r`n")
+ $mSrc=Replace-Exact $mSrc $oldSetLed $newSetLed 'Module1 V33SetLedgerFormula Excel 2016'
  $mSrc=Replace-Exact $mSrc '모든 월의 출퇴근·제외시간·비고·급량 사용내역과' '모든 월의 출퇴근·추가제외·급량조정·비고·급량 사용내역과' 'Module1 reset msg'
  $mSrc=Replace-Exact $mSrc 'oldYear = V33GeneratedYearValue(): oldB1 = cfg.Range("B1").Formula: oldB15 = cfg.Range("B16").Formula' 'oldYear = V33GeneratedYearValue(): oldB1 = cfg.Range("B1").Formula: oldB15 = cfg.Range("B19").Formula' 'Module1 oldB19'
  $mSrc=Replace-Exact $mSrc 'snapshots(m) = V33TypedSnapshot(sh.Range("A1:M" & (lastRow + 4)))' 'snapshots(m) = V33TypedSnapshot(sh.Range("A1:N" & (lastRow + 4)))' 'Module1 snap'
@@ -179,8 +246,10 @@ try {
  $mSrc=Replace-Exact $mSrc '        sh.Range("C2:D" & lastRow & ",I2:K" & lastRow).ClearContents' '        sh.Range("C2:E" & lastRow & ",I2:L" & lastRow).ClearContents' 'Module1 clear'
  $mSrc=Replace-Exact $mSrc 'cfg.Range("B1").Formula = oldB1: cfg.Range("B16").Formula = oldB15' 'cfg.Range("B1").Formula = oldB1: cfg.Range("B19").Formula = oldB15' 'Module1 rollback B19'
  $mSrc=Replace-Exact $mSrc '        If failAfterMonth = m Then Err.Raise 5, , "Injected reset failure"' "        V34ApplyMealOverrideDV sh, lastRow`r`n        If failAfterMonth = m Then Err.Raise 5, , ""Injected reset failure""" 'Module1 reset meal override DV'
- $mSrc=Replace-Exact $mSrc 'ThisWorkbook.Worksheets(CStr(m) & "월").Range("A1:M" & (endRows(m) + 4)).Formula2 = snapshots(m)' "ThisWorkbook.Worksheets(CStr(m) & ""월"").Range(""A1:N"" & (endRows(m) + 4)).Formula2 = snapshots(m)`r`n            V34ApplyMealOverrideDV ThisWorkbook.Worksheets(CStr(m) & ""월""), endRows(m)" 'Module1 rollback meal override DV'
+ $mSrc=Replace-Exact $mSrc 'ThisWorkbook.Worksheets(CStr(m) & "월").Range("A1:M" & (endRows(m) + 4)).Formula2 = snapshots(m)' "ThisWorkbook.Worksheets(CStr(m) & ""월"").Range(""A1:N"" & (endRows(m) + 4)).Formula = snapshots(m)`r`n            V34ApplyMealOverrideDV ThisWorkbook.Worksheets(CStr(m) & ""월""), endRows(m)" 'Module1 rollback meal override DV'
+ $mSrc=Replace-Exact $mSrc "    If Day(DateSerial(oldYear, 3, 0)) <> Day(DateSerial(requestedYear, 3, 0)) Then V33RefreshFebruaryGrid`r`n    ThisWorkbook.V33CaptureVendors: ThisWorkbook.V33CaptureMonths: ThisWorkbook.V33CaptureSettings" "    If Day(DateSerial(oldYear, 3, 0)) <> Day(DateSerial(requestedYear, 3, 0)) Then V33RefreshFebruaryGrid`r`n    ThisWorkbook.V33CaptureVendors: ThisWorkbook.V33CaptureMonths: ThisWorkbook.V33CaptureSettings`r`n    V34ClearUndoHistory" 'Module1 clear undo on reset'
  $mSrc=Replace-Exact $mSrc '    sh.Range("E2:E" & lastRow).Formula2R1C1 = "=IF(RC2=""평일"",TIME(1,0,0),0)"' "    sh.Range(""E2:E"" & lastRow).ClearContents`r`n    sh.Range(""I2:I"" & lastRow).ClearContents" 'Module1 E/I clear'
+ $mSrc=$mSrc.Replace('.Formula2','.Formula')
 
  # Rebuild entire Select Case m block inside V33RestoreMonth directly from live sheets (100% formula parity!)
  $mod.DeleteLines(1,$mod.CountOfLines);$mod.AddFromString($mSrc)
@@ -199,9 +268,9 @@ try {
   $sh=$wb.Worksheets.Item("${m}월")
   $last=if($m -eq 2){30}elseif($m -in 4,6,9,11){31}else{32}
   $caseLines.Add("        Case $m")
-  $caseLines.Add('            sh.Range("F2:F" & lastRow).Formula2 = ' + (Vba-String-Expr ([string]$sh.Range('F2').Formula2) 180))
-  $caseLines.Add('            sh.Range("G2:G" & lastRow).Formula2 = ' + (Vba-String-Expr ([string]$sh.Range('G2').Formula2) 180))
-  $caseLines.Add('            sh.Range("H2:H" & lastRow).Formula2 = ' + (Vba-String-Expr ([string]$sh.Range('H2').Formula2) 180))
+  $caseLines.Add('            sh.Range("F2:F" & lastRow).Formula = ' + (Vba-String-Expr ([string]$sh.Range('F2').Formula) 180))
+  $caseLines.Add('            sh.Range("G2:G" & lastRow).Formula = ' + (Vba-String-Expr ([string]$sh.Range('G2').Formula) 180))
+  $caseLines.Add('            sh.Range("H2:H" & lastRow).Formula = ' + (Vba-String-Expr ([string]$sh.Range('H2').Formula) 180))
   $addrs=New-Object System.Collections.Generic.List[string]
   if($m % 3 -eq 0){for($r=1;$r -le 16;$r++){$addrs.Add("M$r");$addrs.Add("N$r")}}
   else{$addrs.Add('N1');$addrs.Add('N2')}
@@ -210,7 +279,7 @@ try {
   $addrs.Add("F$($last+3)");$addrs.Add("H$($last+3)")
   $addrs.Add("E$($last+4)");$addrs.Add("F$($last+4)");$addrs.Add("H$($last+4)")
   foreach($addr in $addrs){
-   $f=[string]$sh.Range($addr).Formula2
+   $f=[string]$sh.Range($addr).Formula
    $caseLines.Add("            V33EnsureFormula sh.Range(""$addr""), " + (Vba-String-Expr $f 180))
   }
  }
@@ -264,7 +333,7 @@ try {
     fc.Interior.color = RGB(252, 228, 225): fc.Font.color = RGB(153, 32, 32): fc.StopIfTrue = True
     Set fc = sh.Range("I2:I" & lastRow).FormatConditions.Add(Type:=xlExpression, Formula1:="=IFERROR(AND($I2<>"""",IF($B2=""휴일"",$I2<>""모두제외"",AND($I2<>""오전제외"",$I2<>""오후제외"",$I2<>""모두제외""))),TRUE)")
     fc.Interior.color = RGB(252, 228, 225): fc.Font.color = RGB(153, 32, 32): fc.StopIfTrue = True
-    Set fc = sh.Range("K2:L" & lastRow).FormatConditions.Add(Type:=xlExpression, Formula1:="=IFERROR(OR(AND($L2<>"""",OR($K2="""",$A2="""",COUNT($L2)<>1,$L2<0,$L2<>INT($L2))),AND($K2<>"""",SUMPRODUCT(--IFERROR((V33Vendors&"""")=($K2&""""),FALSE))<>1)),TRUE)")
+    Set fc = sh.Range("K2:L" & lastRow).FormatConditions.Add(Type:=xlExpression, Formula1:="=IFERROR(OR(AND($L2<>"""",OR($K2="""",$A2="""",COUNT($L2)<>1,$L2<0,$L2<>INT($L2))),AND($K2<>"""",SUMPRODUCT(--((V33Vendors&"""")=($K2&"""")))<>1)),TRUE)")
     fc.Interior.color = RGB(252, 228, 225): fc.Font.color = RGB(153, 32, 32): fc.StopIfTrue = True
 '@ -replace "\r?\n","`r`n")
  $hSrc=Replace-Exact $hSrc $oldMonPres $newMonPres 'Hardening V33MonthPresentation'
@@ -730,7 +799,7 @@ Public Sub V34ApplyMealOverrideDV(ByVal sh As Worksheet, ByVal lastRow As Long)
     If Not hol Is Nothing Then V33DV hol, xlValidateList, "모두제외", "휴일 급량조정은 빈 칸 또는 모두제외만 선택하세요.", True
 End Sub
 '@ -replace "\r?\n","`r`n")
- $hSrc=$hSrc+$mealDvHelpers
+ $hSrc=($hSrc+$mealDvHelpers).Replace('.Formula2','.Formula').Replace('If f2 <> "" Then If .Formula <> f2 Then Exit Function','If f2 <> "" Then If .Formula2 <> f2 Then Exit Function')
  $hard.DeleteLines(1,$hard.CountOfLines);$hard.AddFromString($hSrc)
 
  # ============================================================================
@@ -923,11 +992,14 @@ End Function
             V33InputError msg
             Exit Sub
         End If
+        Dim oldCfg As Variant
+        oldCfg = v33CfgState
         switchesChanged = Not V33Same(v33CfgState(10, 1), V33TypedCell(sh.Range("B10"))) Or Not V33Same(v33CfgState(11, 1), V33TypedCell(sh.Range("B11")))
         For Each c In hit.Cells
             If c.Row <= 15 Then v33CfgState(c.Row, 1) = V33TypedCell(c)
         Next c
         If Not Application.Intersect(hit, sh.Range("B15")) Is Nothing Then sh.Range("B15").NumberFormat = ";;;"
+        V34PushSettingsUndo oldCfg, v33CfgState, switchesChanged
 '@ -replace "\r?\n","`r`n")
  $wSrc=Replace-Exact $wSrc $oldSetEvt $newSetEvt 'ThisWb settings event'
 
@@ -989,12 +1061,55 @@ End Function
  $wSrc=Replace-Exact $wSrc $oldMonLoop $newMonLoop 'ThisWb month loop'
  $oldPostMon='        V33CaptureMonthInputs sh, hit'
  $newPostMon=(@'
+        Dim uTouched As Range, uState As Variant, uCells() As Variant, uCnt As Long, uHasB As Boolean, uChanged As Boolean
+        uState = v33MonthStates(sh.name)
+        Set uTouched = hit
         For Each c In hit.Cells
-            If c.Column = 2 Then V34ApplyMealOverrideDVRow sh, c.Row
+            If c.Column = 2 Then
+                uHasB = True
+                V34ApplyMealOverrideDVRow sh, c.Row
+                Set uTouched = Application.Union(uTouched, sh.Cells(c.Row, 9))
+            End If
+        Next c
+        ReDim uCells(1 To uTouched.Cells.Count)
+        uCnt = 0
+        For Each c In uTouched.Cells
+            uCnt = uCnt + 1
+            Dim uNewVal As Variant
+            uNewVal = V33TypedCell(c)
+            If Not V33Same(uState(c.Row - 1, c.Column), uNewVal) Then uChanged = True
+            uCells(uCnt) = Array(c.Row, c.Column, uState(c.Row - 1, c.Column), uNewVal)
         Next c
         V33CaptureMonthInputs sh, hit
+        If uChanged Then V34PushMonthUndo sh.name, uCells, uHasB
 '@ -replace "\r?\n","`r`n")
  $wSrc=Replace-Exact $wSrc $oldPostMon $newPostMon 'ThisWb sync I DV on B change'
+
+ $oldFastLed=(@'
+    For Each c In hit.Cells
+        v33LedgerState(c.Row - 1, c.Column) = V33TypedCell(c)
+        v33LedgerValues(c.Row - 1, c.Column) = c.Value2
+    Next c
+    V33CheckAppearance sh, hit
+    V33FastLedger = True
+'@ -replace "\r?\n","`r`n")
+ $newFastLed=(@'
+    Dim lCells() As Variant, lCnt As Long, lChanged As Boolean, lNew As Variant
+    ReDim lCells(1 To hit.Cells.Count)
+    lCnt = 0
+    For Each c In hit.Cells
+        lCnt = lCnt + 1
+        lNew = V33TypedCell(c)
+        If Not V33Same(v33LedgerState(c.Row - 1, c.Column), lNew) Then lChanged = True
+        lCells(lCnt) = Array(c.Row, c.Column, v33LedgerState(c.Row - 1, c.Column), lNew)
+        v33LedgerState(c.Row - 1, c.Column) = lNew
+        v33LedgerValues(c.Row - 1, c.Column) = c.Value2
+    Next c
+    V33CheckAppearance sh, hit
+    If lChanged Then V34PushLedgerUndo lCells
+    V33FastLedger = True
+'@ -replace "\r?\n","`r`n")
+ $wSrc=Replace-Exact $wSrc $oldFastLed $newFastLed 'ThisWb V33FastLedger undo hook'
 
  $wSrc=Replace-Exact $wSrc 'sh.Range("A2:K" & V33FixedLast(m)).Formula2 = v33MonthStates(sh.name)' 'sh.Range("A2:L" & V33FixedLast(m)).Formula2 = v33MonthStates(sh.name)' 'ThisWb restore fixed cal'
  $wSrc=$wSrc.Replace('Range("J2:J" & V33LastRow(','Range("K2:K" & V33LastRow(')
@@ -1017,6 +1132,19 @@ End Sub
     If btn Is Nothing Then SetupRegenerateButton
     If btnImp Is Nothing Then SetupImportButton
     If cbCons Is Nothing Then SetupConservativeCheckBox
+    V34BindUndoKeys
+End Sub
+
+Private Sub Workbook_Activate()
+    V34BindUndoKeys
+End Sub
+
+Private Sub Workbook_Deactivate()
+    V34UnbindUndoKeys
+End Sub
+
+Private Sub Workbook_BeforeClose(Cancel As Boolean)
+    V34UnbindUndoKeys
 End Sub
 '@ -replace "\r?\n","`r`n")
  $wSrc=Replace-Exact $wSrc $oldOpen $newOpen 'ThisWb Workbook_Open'
@@ -1142,38 +1270,52 @@ Private Function V34RestoreMonthLabels(ByVal sh As Worksheet, ByVal lastRow As L
 End Function
 
 Public Sub V34SyncConservativeState()
+    Dim oldCfg As Variant
     If Not IsEmpty(v33CfgState) Then
+        oldCfg = v33CfgState
         v33CfgState(15, 1) = V33TypedCell(Me.Worksheets("설정").Range("B15"))
+        If Not V33Same(oldCfg(15, 1), v33CfgState(15, 1)) Then
+            V34PushSettingsUndo oldCfg, v33CfgState, False
+        End If
     End If
 End Sub
+
+Public Sub V33SyncMonthCache(ByVal sh As Worksheet)
+    V33CaptureMonth sh, V33LastRow(sh)
+End Sub
 '@ -replace "\r?\n","`r`n")
- $wSrc=$wSrc+$normHelper
+ $wSrc=($wSrc+$normHelper).Replace('.Formula2','.Formula')
  $thisWb.DeleteLines(1,$thisWb.CountOfLines);$thisWb.AddFromString($wSrc)
 
  # ============================================================================
- # 7. Add V34Insarang module, V34ImportPreviewForm UserForm, & btnImportInsarang
+ # 7. Add V34Undo & V34Insarang modules, V34ImportPreviewForm UserForm, & buttons
  # ============================================================================
+ $undoComp=$wb.VBProject.VBComponents.Add(1) # vbext_ct_StdModule
+ $undoComp.Name='V34Undo'
+ $undoSrc=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'V34Undo.bas'),[Text.UTF8Encoding]::new($false))
+ $undoComp.CodeModule.AddFromString($undoSrc)
+
  $frm=$wb.VBProject.VBComponents.Add(3) # vbext_ct_MSForm
  $frm.Name='V34ImportPreviewForm'
  $frm.Properties.Item('Caption').Value='인사랑 가져오기 미리보기'
- $frm.Properties.Item('Width').Value=520
- $frm.Properties.Item('Height').Value=390
+ $frm.Properties.Item('Width').Value=640
+ $frm.Properties.Item('Height').Value=460
  $tb=$frm.Designer.Controls.Add('Forms.TextBox.1','txtPreview',$true)
- $tb.Left=12;$tb.Top=12;$tb.Width=488;$tb.Height=308
+ $tb.Left=12;$tb.Top=12;$tb.Width=608;$tb.Height=374
  $tb.MultiLine=$true;$tb.WordWrap=$true;$tb.ScrollBars=2;$tb.Locked=$true
  $b1=$frm.Designer.Controls.Add('Forms.CommandButton.1','btnOverwrite',$true)
- $b1.Left=12;$b1.Top=328;$b1.Width=164;$b1.Height=28;$b1.Caption='확인 (덮어쓰기 반영)'
+ $b1.Left=12;$b1.Top=394;$b1.Width=200;$b1.Height=30;$b1.Caption='확인 (덮어쓰기 반영)'
  $b2=$frm.Designer.Controls.Add('Forms.CommandButton.1','btnFillOnly',$true)
- $b2.Left=186;$b2.Top=328;$b2.Width=154;$b2.Height=28;$b2.Caption='빈 날짜만 채우기'
+ $b2.Left=220;$b2.Top=394;$b2.Width=196;$b2.Height=30;$b2.Caption='빈 날짜만 채우기'
  $b3=$frm.Designer.Controls.Add('Forms.CommandButton.1','btnCancel',$true)
- $b3.Left=350;$b3.Top=328;$b3.Width=150;$b3.Height=28;$b3.Caption='취소';$b3.Cancel=$true
+ $b3.Left=424;$b3.Top=394;$b3.Width=196;$b3.Height=30;$b3.Caption='취소';$b3.Cancel=$true
  $frmCode=(@'
 Option Explicit
 Public UserChoice As String
 
 Private Sub UserForm_Initialize()
     UserChoice = "cancel"
-    Me.txtPreview.Font.Name = "맑은 고딕": Me.txtPreview.Font.Size = 9.5
+    Me.txtPreview.Font.Name = "굴림체": Me.txtPreview.Font.Size = 9.5
     Me.btnOverwrite.Font.Name = "맑은 고딕": Me.btnOverwrite.Font.Size = 9.5
     Me.btnFillOnly.Font.Name = "맑은 고딕": Me.btnFillOnly.Font.Size = 9.5
     Me.btnCancel.Font.Name = "맑은 고딕": Me.btnCancel.Font.Size = 9.5
@@ -1280,6 +1422,7 @@ End Sub
  $s.Rows.Item(60).RowHeight=42
 
  $guideUpdates=@(
+  @('H2','1. 파일을 닫고 탐색기에서 우클릭 > 속성 > 일반 > 차단 해제. Excel 2016 이상 데스크톱에서 매크로를 허용하세요.'),
   @('H4','2. 현업 F2:F16 또는 비현업 G2:G16을 복사해 B1에 Ctrl+V로 붙여넣으세요(연도 유지 시 F3:F16·G3:G16 → B2).'),
   @('H8','4. B2:B15를 부서 기준에 맞게 조정하고 해당 월 시트에 출퇴근시간을 입력하세요.'),
   @('H10','B2:B15 변경은 모든 월에 적용됩니다. B16:B18이 정상인지, B19가 사용할 연도인지 확인하세요. 인사랑 초과근무목록은 C2:C3 버튼으로 가져올 수 있습니다.'),
@@ -1287,7 +1430,7 @@ End Sub
   @('F20','새로 생성할 달력의 연도. 사용 중인 연도는 B19에서 확인합니다.'),
   @('F22','초근 인정 시간대(400·2000처럼 단축 입력 가능). 실제 출퇴근시간은 월별 시트에 입력합니다.'),
   @('E25','분기·현업·초과기준 (B8:B15)'),
-  @('F25','B8·B9 분기상한(자체 관리용). B12 예=현업, 아니오=비현업(정액 10h). B13·B14는 평일 오전/오후 초과 기준시각이며, B15 체크 시(기본) 초근·급량을 B13-1분(07:59)·B14+1분(19:01)으로 계산합니다(정규근무 09:00~18:00 기준, 유연근무 미지원).'),
+  @('F25','B8·B9 분기상한(자체 관리용). B12 예=현업, 아니오=비현업(정액 10h). B13·B14는 평일 오전/오후 초과 기준시각이며, B15 체크 시(기본) 현업은 급량, 비현업은 초근·급량을 B13-1분(07:59)·B14+1분(19:01) 기준으로 계산합니다(정규근무 09:00~18:00 기준).'),
   @('F28','06:00·20:00처럼 입력하거나 600·0830·1930처럼 숫자 3~4자리로 단축 입력하면 자동 변환됩니다(00:00~23:59, 자정 이후 익일 퇴근 미지원).'),
   @('E29','E 추가제외'),
   @('F29','평일 기본 1시간 공제는 자동 적용되므로 평소에는 비워 둡니다. 평일 추가 외출(30→00:30)이나 휴일 식사(100→01:00)가 있을 때만 입력하세요. Delete로 지울 수 있습니다.'),
@@ -1301,12 +1444,13 @@ End Sub
   @('E35','평일 급량: B15 체크 시(기본) 오전 B13-1분(07:59)까지 출근·오후 B14+1분(19:01)부터 퇴근, 해제 시 B13(08:00)·B14(19:00) 정시 기준으로 각 1개가 인정됩니다. 식사 제외 등 예외 날은 I열 급량조정에서 개별 제외할 수 있으며 출근 또는 퇴근만 입력해도 해당 급량은 계산됩니다.'),
   @('E36','휴일근무수당 예: 09:00~18:00 전체 근무 기준이며 늦은 출근·이른 퇴근 입력값은 09:00·18:00으로 보정·경고하고 출퇴근 모두 입력 시 휴근 1일(초근·급량 0)로 집계합니다. 아니오: 기본 1시간 공제 없이 추가제외(E열)만 차감해 휴일 초근·급량을 계산하며 비현업은 1시간 미만 초근 제외, 차감 후 1시간 이상이면 급량 1개(G열, 제외 시 I열 모두제외)입니다.'),
   @('H38','추가제외'),
+  @('E44','하단 인정초근은 일일초과 합계이며, 비현업(B12 아니오)은 월 15일 이상 출근 전제로 기본 정액분 10:00이 자동 합산됩니다(빈 달도 10:00·분기 30:00 표시, 15일 미만·휴직 별도 확인). 실제 지급 시 월 합계의 1시간 미만 분 단위는 절사됩니다.'),
   @('E50','사용할 때마다 해당 월 K열에서 사용처를 선택하고 L열에 금액을 입력하세요. 급량 시트 O열 사용액과 P열 잔여액을 확인합니다. 예: 신청 50,000원, 사용 7,000원이면 잔여 43,000원(이월금 없음).'),
   @('E53','기존 파일을 별도로 저장하고 B1에 새 연도를 입력한 뒤 재생성을 누르세요. B1만 바꾸면 기존 B19 연도의 달력과 기록이 유지됩니다. 연도를 유지하려면 F3:F16 또는 G3:G16을 B2에 붙여넣으세요.'),
   @('E54','재생성 경고에서 예를 누르면 모든 월의 출퇴근·추가제외·급량조정·비고·급량 사용 및 장부 금액·비고가 초기화됩니다. 휴일 구분은 기본값으로 복원되고 사용처와 B2:B15 설정은 유지됩니다. 아니오는 기존 기록을 유지합니다.'),
-  @('E57','입력 오류 창이 뜨면 안내에 따라 다시 입력하세요. 값 삭제는 Delete 키를 사용합니다. 월별 날짜 정렬, 행 삽입·삭제, 잘라내기, 수식 변경은 하지 않습니다.'),
+  @('E57','입력 오류 창이 뜨면 안내에 따라 다시 입력하세요. 값 삭제는 Delete, 실행취소·다시실행은 Ctrl+Z·Ctrl+Y를 사용합니다. 월별 날짜 정렬, 행 삽입·삭제, 잘라내기, 수식 변경은 하지 않습니다.'),
   @('E59','8. 인사랑 가져오기'),
-  @('E60','설정 시트 C2:C3의 인사랑 가져오기 버튼으로 초과근무목록(.xls/.xlsx)을 선택하면 확인·정산(결재진행·완료·처리) 건의 변경 내역 전체를 미리보기로 보여준 뒤 확인 시 B·C·D·E(환산분)를 반영합니다(급량조정·비고·급량사용 유지).')
+  @('E60','설정 시트 C2:C3의 인사랑 가져오기 버튼으로 초과근무목록(.xls/.xlsx)을 선택하면 확인·정산(결재진행·완료·처리) 건의 변경 내역 전체와 시차·유연근무 감지 경고를 미리보기로 보여준 뒤 확인 시 B·C·D·E(환산분)를 반영합니다(급량조정·비고·급량사용 유지, Ctrl+Z로 원복 가능).')
  )
  foreach($entry in $guideUpdates){SetText $s $entry[0] $entry[1]}
  # Update example table H39:H42 (shifted +3 rows from H36:H39)
@@ -1326,7 +1470,19 @@ End Sub
   Write-Host "GUIDE_FIT $a required=$req available=$($cell.MergeArea.Height)"
  }
  $probe.Close($false);$probe=$null
- $wb.Activate();$s.Activate();$s.Range('B1').Select();$xl.ActiveWindow.ScrollRow=1;$xl.ActiveWindow.ScrollColumn=1
+ # Freeze row 1 header on 급량 and 1월~12월 (keep 설정 unfrozen; pure state="frozen")
+ $wb.Activate()
+ foreach($fName in (@('급량') + (1..12 | ForEach-Object {"${_}월"}))){
+  $fsh=$wb.Worksheets.Item($fName)
+  $fsh.Activate()
+  $xl.ActiveWindow.FreezePanes=$false
+  $xl.ActiveWindow.ScrollRow=1;$xl.ActiveWindow.ScrollColumn=1
+  $fsh.Range('A2').Select()|Out-Null
+  $xl.ActiveWindow.FreezePanes=$true
+ }
+ $s.Activate()
+ $xl.ActiveWindow.FreezePanes=$false
+ $s.Range('B1').Select()|Out-Null;$xl.ActiveWindow.ScrollRow=1;$xl.ActiveWindow.ScrollColumn=1
  $wb.Save();$wb.Close($false);$wb=$null
 }catch{Write-Host $_.InvocationInfo.PositionMessage;Write-Host $_.ScriptStackTrace;throw}finally{if($probe){$probe.Close($false)};if($wb){$wb.Close($false)};$xl.Quit();[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($xl);[GC]::Collect();[GC]::WaitForPendingFinalizers()}
 
