@@ -25,6 +25,7 @@ try{
  Check ($cfg.Range('B19').Value2 -eq 2027) '설정 B19=2027'
  Check ($null -ne $cfg.Shapes.Item('btnRegenerate') -and $null -ne $cfg.Shapes.Item('btnImportInsarang') -and $null -ne $cfg.Shapes.Item('chkConservative')) 'buttons & checkbox exist'
  Check ($xl.Run("'$($wb.Name)'!V34SelfTestPreviewForm")) 'V34ImportPreviewForm loads, initializes, scrolls, unloads cleanly'
+ Check ([string]$led.Range('A2').Value2 -ceq '구내식당(예시)' -and [string]$led.Range('A3').Value2 -ceq '인근식당(예시)' -and $null -eq $led.Range('A4').Value2) '급량 generic sample vendors'
  foreach($m in 1..12){
   $sh=$wb.Worksheets.Item("${m}월");$last=if($m -eq 2){30}elseif($m -in 4,6,9,11){31}else{32};$activeLast=if($m -eq 2){29}else{$last}
   Check ([string]$sh.Range('E1').Value2 -ceq '추가제외') "${m}월 E1=추가제외"
@@ -313,13 +314,17 @@ try{
  $edgeRows=@(
   @('','1','2027-07-05','부서','직급','E1','테스터','01/01','정규','현업','평일','정산','처리','09:00','18:00','18:00','22:00','08:55','20:06','126','0','126','','','','','','','','오후만신청'),
   @('','2','2027-07-06','부서','직급','E1','테스터','01/01','정규','현업','평일','정산','처리','09:00','18:00','06:00','09:00','06:30','18:05','150','0','150','','','','','','','','오전만신청'),
-  @('','3','2027-07-04','부서','직급','E1','테스터','01/01','정규','현업','휴일','정산','처리','09:00','18:00','09:00','18:00','09:15','17:30','495','0','0','','','','','','','','[휴일근무]미충족')
+  @('','3','2027-07-04','부서','직급','E1','테스터','01/01','정규','현업','휴일','정산','처리','09:00','18:00','09:00','18:00','09:15','17:30','495','0','0','','','','','','','','[휴일근무]미충족'),
+  @('','4','2027-07-07','부서','직급','E1','테스터','01/01','시차출퇴근','현업','평일','정산','처리','08:00','17:00','06:00','21:00','06:30','19:30','180','0','180','','','','','','','','시차출퇴근테스트')
  )
  for($i=0;$i -lt $edgeRows.Count;$i++){for($c=1;$c -le 30;$c++){$fse.Cells.Item($i+2,$c).NumberFormat='@';$fse.Cells.Item($i+2,$c).Value2=$edgeRows[$i][$c-1]}}
  $fwe.SaveAs($tmpEdge,51);$fwe.Close($false)
  $m7=$wb.Worksheets.Item('7월')
  $m7.Range('E6').Value2=0 # E-only 00:00 with blank C/D -> fill mode must STILL fill 7/05!
+ $prevEdge=[string]$xl.Run("'$($wb.Name)'!V34PreviewInsarangCore",$tmpEdge,'',$true,$true,$false)
+ Check ($prevEdge.Contains('09:00~18:00 외 근무형태(시차·유연근무 등) 1건 감지 (7/07)')) "preview warns on non-standard flextime shift ($prevEdge)"
  $sumEdge=[string]$xl.Run("'$($wb.Name)'!V34ImportInsarangCore",$tmpEdge,'','fill',$true,$true,$false)
+ Check ($sumEdge.Contains('09:00~18:00 외 근무형태(시차·유연근무 등) 1건 감지 (7/07)')) "summary warns on non-standard flextime shift ($sumEdge)"
  Near $m7.Range('C6').Value2 (9/24) '[버그-1] 현업 오후만신청 C clamped to 09:00 (not 18:00)'
  Near $m7.Range('D6').Value2 (1206/1440) '[버그-1] 현업 오후만신청 D=20:06'
  Near $m7.Range('F6').Value2 (1/24) '[버그-1] 현업 오후만신청 F=1:00'
@@ -328,6 +333,11 @@ try{
  Near $m7.Range('F7').Value2 (1.5/24) '[버그-1] 현업 오전만신청 F=1:30'
  Check ($m7.Range('F36').Value2 -eq 0) '[UX-1] incomplete holiday 09:15~17:30 excluded from 휴근'
  Check ($sumEdge.Contains('휴일근무(09:00~18:00) 미충족으로 휴근 제외 1건 (7/4)')) "[UX-1] summary notes incomplete holiday ($sumEdge)"
+ # Undo (Ctrl+Z) entire Insarang batch import in one step & Redo (Ctrl+Y)!
+ $xl.Run("'$($wb.Name)'!V34UndoLast")|Out-Null
+ Check ($null -eq $m7.Range('C6').Value2 -and $null -eq $m7.Range('C7').Value2 -and $null -eq $m7.Range('C8').Value2) 'Ctrl+Z undone entire Insarang batch import'
+ $xl.Run("'$($wb.Name)'!V34RedoLast")|Out-Null
+ Near $m7.Range('C6').Value2 (9/24) 'Ctrl+Y redone Insarang batch import'
  Remove-Item -LiteralPath $tmpEdge -Force -ErrorAction SilentlyContinue
 
  $tmpNf=Join-Path ([IO.Path]::GetTempPath()) ("insarang_nf_" + [Guid]::NewGuid().ToString('N') + ".xlsx")
@@ -367,17 +377,51 @@ try{
  Near $m8.Range('C19').Value2 (8.5/24) 'insarang fill mode kept existing 8/18'
  Check ($sumFill.Contains('기존기록 유지 18건')) "insarang fill skipped 18 existing ($sumFill)"
 
+ # 5b. Multi-step Ctrl+Z (Undo) & Ctrl+Y (Redo) verification across month edits, holiday toggle, settings & ledger
+ $m4=$wb.Worksheets.Item('4월')
+ $m4.Range('C2').Value2=600
+ $m4.Range('D2').Value2=2000
+ $m4.Range('I2').Value2='오후제외'
+ $m4.Range('B2').Value2='휴일' # clears I2 & flips DV to 모두제외
+ Check ($null -eq $m4.Range('I2').Value2 -and $m4.Range('I2').Validation.Formula1 -ceq '모두제외') 'pre-undo 4월 B2->휴일'
+ $xl.Run("'$($wb.Name)'!V34UndoLast")|Out-Null
+ Check ([string]$m4.Range('B2').Value2 -ceq '평일' -and [string]$m4.Range('I2').Value2 -ceq '오후제외' -and $m4.Range('I2').Validation.Formula1 -ceq '오전제외,오후제외,모두제외') 'Undo 1 restores B2=평일, I2=오후제외 & 3-option DV'
+ $xl.Run("'$($wb.Name)'!V34UndoLast")|Out-Null
+ Check ([string]::IsNullOrEmpty([string]$m4.Range('I2').Value2)) 'Undo 2 restores I2 blank'
+ $xl.Run("'$($wb.Name)'!V34UndoLast")|Out-Null
+ Check ($null -eq $m4.Range('D2').Value2) 'Undo 3 restores D2 blank'
+ $xl.Run("'$($wb.Name)'!V34UndoLast")|Out-Null
+ Check ($null -eq $m4.Range('C2').Value2) 'Undo 4 restores C2 blank'
+ $xl.Run("'$($wb.Name)'!V34RedoLast")|Out-Null
+ Near $m4.Range('C2').Value2 (6/24) 'Redo 1 restores C2=06:00'
+ $xl.Run("'$($wb.Name)'!V34RedoLast")|Out-Null
+ Near $m4.Range('D2').Value2 (20/24) 'Redo 2 restores D2=20:00'
+ # Settings & checkbox Undo/Redo
+ $cfg.Range('B15').Value2=$false
+ $xl.Run("'$($wb.Name)'!V34UndoLast")|Out-Null
+ Check ($cfg.Range('B15').Value2 -eq $true -and $cfg.CheckBoxes('chkConservative').Value -eq 1) 'Undo restores B15=TRUE & checkbox'
+ $xl.Run("'$($wb.Name)'!V34RedoLast")|Out-Null
+ Check ($cfg.Range('B15').Value2 -eq $false -and $cfg.CheckBoxes('chkConservative').Value -eq -4146) 'Redo restores B15=FALSE & checkbox'
+ $xl.Run("'$($wb.Name)'!V34UndoLast")|Out-Null
+ # Ledger fast edit Undo/Redo
+ $led.Range('C2').Value2=30000
+ $xl.Run("'$($wb.Name)'!V34UndoLast")|Out-Null
+ Check ($null -eq $led.Range('C2').Value2) 'Undo restores 급량!C2 blank'
+ $xl.Run("'$($wb.Name)'!V34RedoLast")|Out-Null
+ Near $led.Range('C2').Value2 30000 'Redo restores 급량!C2=30000'
+ $xl.Run("'$($wb.Name)'!V34UndoLast")|Out-Null
+
  # 6. Regeneration to 2028 preserves blank E & I, v3.4 formulas (100% parity), B13:B14, leap 2/29, and ALL 12 months layout intact
  $beforeReset=@{}
  foreach($m in 1..12){
   $sh=$wb.Worksheets.Item("${m}월");$last=if($m -eq 2){30}elseif($m -in 4,6,9,11){31}else{32}
   $cList=@("F2","G2","H2","F$($last+1)","F$($last+2)","F$($last+3)","F$($last+4)","H$($last+1)","H$($last+2)","H$($last+3)","H$($last+4)","E$($last+4)")
   if($m % 3 -eq 0){for($r=1;$r -le 16;$r++){$cList+="M$r";$cList+="N$r"}}else{$cList+="N1";$cList+="N2"}
-  foreach($a in $cList){$beforeReset["${m}월!$a"]=[string]$sh.Range($a).Formula2}
+  foreach($a in $cList){$beforeReset["${m}월!$a"]=[string]$sh.Range($a).Formula}
  }
  $xl.Run("'$($wb.Name)'!V33ApplyReset",2028,$true)|Out-Null
  foreach($k in $beforeReset.Keys){
-  $pt=$k -split '!';$after=[string]$wb.Worksheets.Item($pt[0]).Range($pt[1]).Formula2
+  $pt=$k -split '!';$after=[string]$wb.Worksheets.Item($pt[0]).Range($pt[1]).Formula
   Check ($after -ceq $beforeReset[$k]) "reset formula parity $k"
  }
  foreach($m in 1..12){

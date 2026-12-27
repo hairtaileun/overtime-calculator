@@ -307,10 +307,13 @@ Private Function V34ReadInsarangData(ByVal filePath As String, ByRef outData As 
                 Case "근무일자": colMap("date") = c
                 Case "고유식별번호": colMap("empId") = c
                 Case "성명": colMap("empName") = c
+                Case "근무형태": colMap("workType") = c
                 Case "현업여부": colMap("field") = c
                 Case "휴일구분": colMap("hol") = c
                 Case "자료구분": colMap("kind") = c
                 Case "결재상태", "결제상태": colMap("appr") = c
+                Case "출근(기본)", "기본출근": colMap("baseIn") = c
+                Case "퇴근(기본)", "기본퇴근": colMap("baseOut") = c
                 Case "출근(신청)", "신청출근": colMap("reqIn") = c
                 Case "퇴근(신청)", "신청퇴근": colMap("reqOut") = c
                 Case "출근(실제)", "실제출근": colMap("actIn") = c
@@ -690,27 +693,58 @@ Private Sub V34SortStringArray(ByRef arr() As String)
     Next i
 End Sub
 
+Private Function V34IsNonStdShift(ByVal workTypeStr As String, ByVal baseIn As Double, ByVal baseOut As Double) As Boolean
+    Dim wt As String
+    wt = Replace(workTypeStr, " ", "")
+    If Len(wt) > 0 Then
+        If InStr(1, wt, "시차", vbTextCompare) > 0 _
+            Or InStr(1, wt, "유연", vbTextCompare) > 0 _
+            Or InStr(1, wt, "탄력", vbTextCompare) > 0 _
+            Or InStr(1, wt, "선택", vbTextCompare) > 0 _
+            Or InStr(1, wt, "단축", vbTextCompare) > 0 _
+            Or InStr(1, wt, "육아", vbTextCompare) > 0 _
+            Or InStr(1, wt, "모성", vbTextCompare) > 0 Then
+            V34IsNonStdShift = True
+            Exit Function
+        End If
+    End If
+    If baseIn >= 0 Then
+        If CLng(Round(baseIn * 1440, 0)) <> 540 Then
+            V34IsNonStdShift = True
+            Exit Function
+        End If
+    End If
+    If baseOut >= 0 Then
+        If CLng(Round(baseOut * 1440, 0)) <> 1080 Then
+            V34IsNonStdShift = True
+            Exit Function
+        End If
+    End If
+End Function
+
 Private Sub V34CollectRecords( _
     ByRef data As Variant, ByVal cols As Object, ByVal empKey As String, _
     ByVal allowYearMismatch As Boolean, ByVal cfgField As Boolean, _
     ByRef outRecords As Object, ByRef outMinDate As Date, ByRef outMaxDate As Date, _
     ByRef outSkippedPre As Long, ByRef outSkippedStatus As Long, ByRef outSkippedZero As Long, _
-    ByRef outFieldMismatch As Boolean _
+    ByRef outFieldMismatch As Boolean, ByRef outNonStdCount As Long, ByRef outNonStdDates As String _
 )
     Dim r As Long, startR As Long, maxR As Long
     Dim dt As Date, dateKey As String
-    Dim kindStr As String, apprStr As String, holStr As String, noteStr As String, fieldStr As String
+    Dim kindStr As String, apprStr As String, holStr As String, noteStr As String, fieldStr As String, workTypeStr As String
     Dim hasKind As Boolean, hasAppr As Boolean
     Dim prio As Long, oldPrio As Long
-    Dim reqIn As Double, reqOut As Double, actIn As Double, actOut As Double
-    Dim rawExclMin As Long, extraExclMin As Long, isHol As Boolean
-    Dim rec As Variant, genYear As Long
+    Dim reqIn As Double, reqOut As Double, actIn As Double, actOut As Double, baseIn As Double, baseOut As Double
+    Dim rawExclMin As Long, extraExclMin As Long, isHol As Boolean, nonStd As Boolean
+    Dim rec As Variant, genYear As Long, seenNonStd As Object
 
     genYear = V33GeneratedYearValue()
     Set outRecords = CreateObject("Scripting.Dictionary")
+    Set seenNonStd = CreateObject("Scripting.Dictionary")
     outMinDate = 0: outMaxDate = 0
     outSkippedPre = 0: outSkippedStatus = 0: outSkippedZero = 0
     outFieldMismatch = False
+    outNonStdCount = 0: outNonStdDates = ""
 
     startR = CLng(cols("headerRow")) + 1
     maxR = UBound(data, 1)
@@ -765,6 +799,11 @@ Private Sub V34CollectRecords( _
         noteStr = "": If cols.Exists("note") Then noteStr = V34Str(data(r, CLng(cols("note"))))
         isHol = (holStr = "휴일") Or (InStr(1, noteStr, "[휴일근무]", vbTextCompare) > 0)
 
+        workTypeStr = "": If cols.Exists("workType") Then workTypeStr = V34Str(data(r, CLng(cols("workType"))))
+        baseIn = -1: If cols.Exists("baseIn") Then baseIn = V34ParseTimeValue(data(r, CLng(cols("baseIn"))))
+        baseOut = -1: If cols.Exists("baseOut") Then baseOut = V34ParseTimeValue(data(r, CLng(cols("baseOut"))))
+        nonStd = (Not isHol) And V34IsNonStdShift(workTypeStr, baseIn, baseOut)
+
         extraExclMin = V34ConvertExtraExclMin(rawExclMin, isHol, cfgField)
 
         If cols.Exists("field") Then
@@ -782,6 +821,14 @@ Private Sub V34CollectRecords( _
             rec = outRecords(dateKey)
             oldPrio = CLng(rec(0))
             If prio < oldPrio Then GoTo NextRow
+        End If
+        If nonStd And Not seenNonStd.Exists(dateKey) Then
+            seenNonStd.Add dateKey, True
+            outNonStdCount = outNonStdCount + 1
+            If outNonStdCount <= 5 Then
+                If Len(outNonStdDates) > 0 Then outNonStdDates = outNonStdDates & ", "
+                outNonStdDates = outNonStdDates & CStr(month(dt)) & "/" & Format$(Day(dt), "00")
+            End If
         End If
         ' rec: (0=prio, 1=month, 2=day, 3=isHol, 4=actIn, 5=actOut, 6=reqIn, 7=reqOut, 8=extraExclMin, 9=dt)
         outRecords(dateKey) = Array(prio, month(dt), Day(dt), isHol, actIn, actOut, reqIn, reqOut, extraExclMin, dt)
@@ -825,6 +872,7 @@ Private Function V34BuildPreviewFromArray( _
 ) As String
     Dim records As Object, minDt As Date, maxDt As Date
     Dim skippedPre As Long, skippedStatus As Long, skippedZero As Long, fieldMismatch As Boolean
+    Dim nonStdCount As Long, nonStdDates As String
     Dim cfg As Worksheet, holidayDutyOn As Boolean, cfgField As Boolean, endLimit As Double, genYear As Long
     Dim keys() As String, kVar As Variant, idx As Long
     Dim rec As Variant, m As Long, d As Long, isHol As Boolean
@@ -844,7 +892,7 @@ Private Function V34BuildPreviewFromArray( _
     cfgField = (V34Str(cfg.Range("B12").Value2) = "예")
     If IsNumeric(cfg.Range("B5").Value2) Then endLimit = CDbl(cfg.Range("B5").Value2) Else endLimit = CDbl(TimeSerial(20, 0, 0))
 
-    V34CollectRecords data, cols, empKey, allowYearMismatch, cfgField, records, minDt, maxDt, skippedPre, skippedStatus, skippedZero, fieldMismatch
+    V34CollectRecords data, cols, empKey, allowYearMismatch, cfgField, records, minDt, maxDt, skippedPre, skippedStatus, skippedZero, fieldMismatch, nonStdCount, nonStdDates
     outHasExisting = False
     If records.Count = 0 Then
         V34BuildPreviewFromArray = "가져올 유효한 기록이 없습니다."
@@ -958,6 +1006,9 @@ NextPrev:
     If fieldMismatch Then
         header = header & vbCrLf & "※ 안내: 파일의 현업여부가 현재 설정!B12와 다릅니다. 설정 시트를 확인하세요."
     End If
+    If nonStdCount > 0 Then
+        header = header & vbCrLf & "※ 주의: 09:00~18:00 외 근무형태(시차·유연근무 등) " & CStr(nonStdCount) & "건 감지 (" & nonStdDates & IIf(nonStdCount > 5, " 외", "") & ") — 본 계산기는 09:00~18:00 정규근무 기준이므로 결과를 별도 확인하세요."
+    End If
 
     If modCount > 0 Then
         header = header & vbCrLf & vbCrLf & "[기존값 변경 내역 - 전체 " & CStr(modCount) & "건 (이전값 → 덮어쓸값)]" & vbCrLf & modLines
@@ -979,6 +1030,7 @@ Private Function V34ImportInsarangArray( _
 ) As String
     Dim records As Object, minDt As Date, maxDt As Date
     Dim skippedPre As Long, skippedStatus As Long, skippedZero As Long, fieldMismatch As Boolean
+    Dim nonStdCount As Long, nonStdDates As String
     Dim skippedLeap As Long, skippedExisting As Long, skippedClamped As Long
     Dim weekdayCount As Long, holidayCount As Long, exclCount As Long
     Dim newCount As Long, modCount As Long, sameCount As Long
@@ -1005,7 +1057,7 @@ Private Function V34ImportInsarangArray( _
     cfgField = (V34Str(cfg.Range("B12").Value2) = "예")
     If IsNumeric(cfg.Range("B5").Value2) Then endLimit = CDbl(cfg.Range("B5").Value2) Else endLimit = CDbl(TimeSerial(20, 0, 0))
 
-    V34CollectRecords data, cols, empKey, allowYearMismatch, cfgField, records, minDt, maxDt, skippedPre, skippedStatus, skippedZero, fieldMismatch
+    V34CollectRecords data, cols, empKey, allowYearMismatch, cfgField, records, minDt, maxDt, skippedPre, skippedStatus, skippedZero, fieldMismatch, nonStdCount, nonStdDates
 
     If records.Count = 0 Then
         V34ImportInsarangArray = "가져올 유효한 기록이 없습니다. (사전 " & CStr(skippedPre) & "건 제외)"
@@ -1137,6 +1189,25 @@ NextRec:
     Application.Calculation = oldCalc
     Application.Calculate
     ThisWorkbook.V33CaptureMonths
+
+    If (newCount + modCount) > 0 Then
+        Dim uMonths() As Long, uBefore() As Variant, uAfter() As Variant, uEnds() As Long, uIdx As Long
+        ReDim uMonths(1 To monthsTouched.Count)
+        ReDim uBefore(1 To monthsTouched.Count)
+        ReDim uAfter(1 To monthsTouched.Count)
+        ReDim uEnds(1 To monthsTouched.Count)
+        uIdx = 0
+        For Each mKey In monthsTouched.Keys
+            uIdx = uIdx + 1
+            m = CLng(mKey)
+            uMonths(uIdx) = m
+            uBefore(uIdx) = snapshots(m)
+            uEnds(uIdx) = endRows(m)
+            uAfter(uIdx) = V33TypedSnapshot(ThisWorkbook.Worksheets(CStr(m) & "월").Range("A1:N" & (endRows(m) + 4)))
+        Next mKey
+        V34PushInsarangUndo uMonths, uBefore, uAfter, uEnds
+    End If
+
     Application.EnableEvents = priorEvents
     Application.ScreenUpdating = priorUpdating
 
@@ -1182,6 +1253,9 @@ NextRec:
     If fieldMismatch Then
         summary = summary & vbCrLf & "※ 안내: 파일의 현업여부가 현재 설정!B12와 다릅니다. 설정 시트를 확인하세요."
     End If
+    If nonStdCount > 0 Then
+        summary = summary & vbCrLf & "※ 주의: 09:00~18:00 외 근무형태(시차·유연근무 등) " & CStr(nonStdCount) & "건 감지 (" & nonStdDates & IIf(nonStdCount > 5, " 외", "") & ") — 본 계산기는 09:00~18:00 정규근무 기준이므로 결과를 별도 확인하세요."
+    End If
 
     V34ImportInsarangArray = summary
     Exit Function
@@ -1194,7 +1268,7 @@ Failed:
         Application.Calculation = xlCalculationManual
         For Each mKey In monthsTouched.Keys
             m = CLng(mKey)
-            ThisWorkbook.Worksheets(CStr(m) & "월").Range("A1:N" & (endRows(m) + 4)).Formula2 = snapshots(m)
+            ThisWorkbook.Worksheets(CStr(m) & "월").Range("A1:N" & (endRows(m) + 4)).Formula = snapshots(m)
             V34ApplyMealOverrideDV ThisWorkbook.Worksheets(CStr(m) & "월"), endRows(m)
         Next mKey
         Application.Calculation = oldCalc
