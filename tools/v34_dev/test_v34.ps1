@@ -322,9 +322,9 @@ try{
  $m7=$wb.Worksheets.Item('7월')
  $m7.Range('E6').Value2=0 # E-only 00:00 with blank C/D -> fill mode must STILL fill 7/05!
  $prevEdge=[string]$xl.Run("'$($wb.Name)'!V34PreviewInsarangCore",$tmpEdge,'',$true,$true,$false)
- Check ($prevEdge.Contains('09:00~18:00 외 근무형태(시차·유연근무 등) 1건 감지 (7/07)')) "preview warns on non-standard flextime shift ($prevEdge)"
+ Check ($prevEdge.Contains('09:00~18:00 외 근무형태(시차·유연근무 등) 1건 감지 (7/07) - 본 계산기는')) "preview warns on non-standard flextime shift without mojibake ($prevEdge)"
  $sumEdge=[string]$xl.Run("'$($wb.Name)'!V34ImportInsarangCore",$tmpEdge,'','fill',$true,$true,$false)
- Check ($sumEdge.Contains('09:00~18:00 외 근무형태(시차·유연근무 등) 1건 감지 (7/07)')) "summary warns on non-standard flextime shift ($sumEdge)"
+ Check ($sumEdge.Contains('09:00~18:00 외 근무형태(시차·유연근무 등) 1건 감지 (7/07) - 본 계산기는')) "summary warns on non-standard flextime shift without mojibake ($sumEdge)"
  Near $m7.Range('C6').Value2 (9/24) '[버그-1] 현업 오후만신청 C clamped to 09:00 (not 18:00)'
  Near $m7.Range('D6').Value2 (1206/1440) '[버그-1] 현업 오후만신청 D=20:06'
  Near $m7.Range('F6').Value2 (1/24) '[버그-1] 현업 오후만신청 F=1:00'
