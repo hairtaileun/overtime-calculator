@@ -32,6 +32,11 @@ def main() -> None:
         need("xl/vbaProject.bin" in names, "vba-present")
         vba_sha = hashlib.sha256(z.read("xl/vbaProject.bin")).hexdigest()
         need(not any(n.startswith("xl/externalLinks/") for n in names), "no-external-links")
+        if "docProps/core.xml" in names:
+            core_xml = z.read("docProps/core.xml").decode("utf-8", "replace")
+            need("<cp:lastModifiedBy>user</cp:lastModifiedBy>" in core_xml, "sanitized-last-modified-by")
+        wb_xml_raw = z.read("xl/workbook.xml").decode("utf-8", "replace")
+        need("absPath" not in wb_xml_raw, "no-local-abs-path")
 
         sst = []
         if "xl/sharedStrings.xml" in names:
