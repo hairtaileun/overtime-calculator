@@ -1007,7 +1007,7 @@ NextPrev:
         header = header & vbCrLf & "※ 안내: 파일의 현업여부가 현재 설정!B12와 다릅니다. 설정 시트를 확인하세요."
     End If
     If nonStdCount > 0 Then
-        header = header & vbCrLf & "※ 주의: 09:00~18:00 외 근무형태(시차·유연근무 등) " & CStr(nonStdCount) & "건 감지 (" & nonStdDates & IIf(nonStdCount > 5, " 외", "") & ") — 본 계산기는 09:00~18:00 정규근무 기준이므로 결과를 별도 확인하세요."
+        header = header & vbCrLf & "※ 주의: 09:00~18:00 외 근무형태(시차·유연근무 등) " & CStr(nonStdCount) & "건 감지 (" & nonStdDates & IIf(nonStdCount > 5, " 외", "") & ") - 본 계산기는 09:00~18:00 정규근무 기준이므로 결과를 별도 확인하세요."
     End If
 
     If modCount > 0 Then
@@ -1254,7 +1254,7 @@ NextRec:
         summary = summary & vbCrLf & "※ 안내: 파일의 현업여부가 현재 설정!B12와 다릅니다. 설정 시트를 확인하세요."
     End If
     If nonStdCount > 0 Then
-        summary = summary & vbCrLf & "※ 주의: 09:00~18:00 외 근무형태(시차·유연근무 등) " & CStr(nonStdCount) & "건 감지 (" & nonStdDates & IIf(nonStdCount > 5, " 외", "") & ") — 본 계산기는 09:00~18:00 정규근무 기준이므로 결과를 별도 확인하세요."
+        summary = summary & vbCrLf & "※ 주의: 09:00~18:00 외 근무형태(시차·유연근무 등) " & CStr(nonStdCount) & "건 감지 (" & nonStdDates & IIf(nonStdCount > 5, " 외", "") & ") - 본 계산기는 09:00~18:00 정규근무 기준이므로 결과를 별도 확인하세요."
     End If
 
     V34ImportInsarangArray = summary
