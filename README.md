@@ -1,6 +1,6 @@
 # 초과근무 계산기 (2027년 기준, v3.4)
 
-**[2027초과v3.4.xlsm 다운로드](https://github.com/hairtaileun/overtime-calculator/raw/refs/heads/main/2027%EC%B4%88%EA%B3%BCv3.4.xlsm)**
+**[2027초과v3.4.xlsm 다운로드](https://github.com/hairtaileun/overtime-calculator/releases/latest/download/overtime-2027-v3.4.xlsm)**
 
 ## 처음 사용하기 (필수 확인)
 
@@ -116,8 +116,8 @@
 ## 배포 및 변경 이력
 
 - **현재 공식 배포본 (`2027초과v3.4.xlsm`):**
-  - **SHA-256:** `16e8ee5804e6a07013242e49d69547abccb8eb9e79c9e31650280fabae48824a`
-  - **파일 크기:** `350,903 bytes`
+  - **SHA-256:** `23e44f0e1aad98cad11b1b1ff73736fe32544e3d0bc374804af404f1fdd55fcb`
+  - **파일 크기:** `351,412 bytes`
   - **v3.3 대비 주요 개선:** Excel 2016~365 전 버전 호환(비배열 표준 수식·`.Formula`), 다단계 `Ctrl+Z`/`Ctrl+Y` 실행취소·다시실행(최대 50단계), 1행 틀고정, 숫자 단축 시각 입력(`C`·`D`·`E`·`설정!B4:B5,B13:B14`), `E`열 `추가제외` 분리(평일 1시간 공제 수식 내장·`Delete` 가능), 오전/오후 초과 기준시각(`B13:B14`)·보수적 기준시각 체크박스(`B15`, ±1분) + `I`열 `급량조정` 드롭다운, 인사랑 `초과근무목록` 자동 가져오기(상태 필터·정규근무 보호 클램핑·비현업 제외분 환산·시차/유연근무 감지 경고·고정폭 1:1 스크롤 미리보기)
   - [1~4순위 구현 (#32)](https://github.com/hairtaileun/overtime-calculator/pull/32) · [전수점검·UX 보완 (#33)](https://github.com/hairtaileun/overtime-calculator/pull/33) · [v3.4 정식 승격 (#34)](https://github.com/hairtaileun/overtime-calculator/pull/34) · [14개 시트 서식 정비 (#35)](https://github.com/hairtaileun/overtime-calculator/pull/35) · [보수적 기준시각 체크박스 (#36)](https://github.com/hairtaileun/overtime-calculator/pull/36) · [정규근무 범위 안내 (#38)](https://github.com/hairtaileun/overtime-calculator/pull/38) · [휴일 급량조정·헤더 복원·급량 클램핑 (#39)](https://github.com/hairtaileun/overtime-calculator/pull/39) · [메타데이터 정리·인사랑 보완 (#41)](https://github.com/hairtaileun/overtime-calculator/pull/41) · [Ctrl+Z/Y·Excel 2016 호환·틀고정·유연근무 경고 (#42)](https://github.com/hairtaileun/overtime-calculator/pull/42)
 
@@ -127,6 +127,6 @@
 
 | 버전 | 파일 | 비고 | SHA-256 |
 |---|---|---|---|
-| **v3.3** | [2027초과v3.3.xlsm](https://github.com/hairtaileun/overtime-calculator/raw/refs/heads/main/2027%EC%B4%88%EA%B3%BCv3.3.xlsm) | 2027년 기준 이전 안정본 ([변경 이력](docs/README-v33-changelog.md)) | `0a9e824e96e67c79cd49b692c45a430a04189e09c4d4f64b52a114dbff36dc5a` |
-| **v3.2** | [2026초과v3.2.xlsm](https://github.com/hairtaileun/overtime-calculator/raw/refs/heads/main/2026%EC%B4%88%EA%B3%BCv3.2.xlsm) | 2026년 기준 이전 버전 ([이력](docs/README-history.md)) | — |
-| **v3.1** | [2026초과v3.1.xlsm](https://github.com/hairtaileun/overtime-calculator/raw/refs/heads/main/2026%EC%B4%88%EA%B3%BCv3.1.xlsm) | 2026년 기준 초기 버전 ([이력](docs/README-history.md)) | — |
+| **v3.3** | [2027초과v3.3.xlsm](https://github.com/hairtaileun/overtime-calculator/releases/download/legacy/overtime-2027-v3.3.xlsm) | 2027년 기준 이전 안정본 ([변경 이력](docs/README-v33-changelog.md)) | `0a9e824e96e67c79cd49b692c45a430a04189e09c4d4f64b52a114dbff36dc5a` |
+| **v3.2** | [2026초과v3.2.xlsm](https://github.com/hairtaileun/overtime-calculator/releases/download/legacy/overtime-2026-v3.2.xlsm) | 2026년 기준 이전 버전 ([이력](docs/README-history.md)) | — |
+| **v3.1** | [2026초과v3.1.xlsm](https://github.com/hairtaileun/overtime-calculator/releases/download/legacy/overtime-2026-v3.1.xlsm) | 2026년 기준 초기 버전 ([이력](docs/README-history.md)) | — |
