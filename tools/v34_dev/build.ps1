@@ -305,6 +305,7 @@ Public Sub V33SettingsPresentation(ByVal sh As Worksheet)
     V33DV sh.Range("B13"), xlValidateCustom, "=IFERROR(AND(COUNT(B13)=1,OR(AND(B13>=0,B13<1,ABS(B13*1440-ROUND(B13*1440,0))<0.0000001),AND(B13=INT(B13),B13>=100,B13<=2359,MOD(B13,100)<60)),IF(B13<1,B13*1440,INT(B13/100)*60+MOD(B13,100))<B14*1440),FALSE)", "오후초과 기준시각보다 이른 HH:MM 또는 800처럼 입력하세요.", False
     V33DV sh.Range("B14"), xlValidateCustom, "=IFERROR(AND(COUNT(B14)=1,OR(AND(B14>=0,B14<1,ABS(B14*1440-ROUND(B14*1440,0))<0.0000001),AND(B14=INT(B14),B14>=100,B14<=2359,MOD(B14,100)<60)),IF(B14<1,B14*1440,INT(B14/100)*60+MOD(B14,100))>B13*1440),FALSE)", "오전초과 기준시각보다 늦은 HH:MM 또는 1900처럼 입력하세요.", False
     V33DV sh.Range("B15"), xlValidateCustom, "=OR(ISLOGICAL(B15),B15=""적용"",B15=""미적용"",B15=""예"",B15=""아니오"")", "보수적 기준시각은 체크박스(적용/미적용)만 허용됩니다.", False
+    V34SyncConservativeCheckbox sh
 End Sub
 '@ -replace "\r?\n","`r`n")
  $hSrc=Replace-Exact $hSrc $oldSetPres $newSetPres 'Hardening V33SettingsPresentation'
@@ -729,6 +730,21 @@ Public Sub V34ApplyMealOverrideDV(ByVal sh As Worksheet, ByVal lastRow As Long)
     If Not wk Is Nothing Then V33DV wk, xlValidateList, "오전제외,오후제외,모두제외", "급량조정은 빈 칸 또는 오전제외·오후제외·모두제외만 선택하세요.", True
     If Not hol Is Nothing Then V33DV hol, xlValidateList, "모두제외", "휴일 급량조정은 빈 칸 또는 모두제외만 선택하세요.", True
 End Sub
+
+Public Sub V34SyncConservativeCheckbox(ByVal sh As Worksheet)
+    Dim cb As CheckBox, v As Variant, wantVal As Long
+    On Error Resume Next
+    Set cb = sh.CheckBoxes("chkConservative")
+    On Error GoTo 0
+    If cb Is Nothing Then Exit Sub
+    v = sh.Range("B15").Value2
+    If VarType(v) = vbBoolean Then
+        wantVal = IIf(CBool(v), xlOn, xlOff)
+        cb.LinkedCell = ""
+        cb.Value = wantVal
+        cb.LinkedCell = "$B$15"
+    End If
+End Sub
 '@ -replace "\r?\n","`r`n")
  $hSrc=$hSrc+$mealDvHelpers
  $hard.DeleteLines(1,$hard.CountOfLines);$hard.AddFromString($hSrc)
@@ -918,6 +934,10 @@ End Function
                     c.Formula2 = v33CfgState(c.Row, 1)
                 Next c
             End If
+            If Not Application.Intersect(hit, sh.Range("B15")) Is Nothing Then
+                sh.Range("B15").NumberFormat = ";;;"
+                V34SyncConservativeCheckbox sh
+            End If
             V33CheckAppearance sh, hit
             Application.EnableEvents = prior
             V33InputError msg
@@ -927,7 +947,10 @@ End Function
         For Each c In hit.Cells
             If c.Row <= 15 Then v33CfgState(c.Row, 1) = V33TypedCell(c)
         Next c
-        If Not Application.Intersect(hit, sh.Range("B15")) Is Nothing Then sh.Range("B15").NumberFormat = ";;;"
+        If Not Application.Intersect(hit, sh.Range("B15")) Is Nothing Then
+            sh.Range("B15").NumberFormat = ";;;"
+            V34SyncConservativeCheckbox sh
+        End If
 '@ -replace "\r?\n","`r`n")
  $wSrc=Replace-Exact $wSrc $oldSetEvt $newSetEvt 'ThisWb settings event'
 

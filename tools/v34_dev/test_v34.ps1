@@ -131,12 +131,15 @@ try{
  Near $led.Range('O2').Value2 9000 'shifted K/L -> 급량!O2=9000'
  $m1.Range('K5:L5').ClearContents()|Out-Null
 
- # Non-field preset paste G2:G16 -> B1 + immediate 3월 M1:N9 formatting + B15 checkbox sync
+ # Non-field preset paste G2:G16 -> B1 starting from UNCHECKED B15=FALSE + immediate 3월 M1:N9 formatting + B15 checkbox sync
  $cfg.Activate()
+ $cfg.CheckBoxes('chkConservative').Value=-4146
+ $xl.Run("'$($wb.Name)'!V34OnConservativeToggle")|Out-Null
+ Check ($cfg.Range('B15').Value2 -eq $false -and $cfg.CheckBoxes('chkConservative').Value -eq -4146) 'pre-paste B15=FALSE & checkbox OFF'
  $cfg.Range('G2:G16').Copy()|Out-Null
  $cfg.Range('B1').PasteSpecial(-4104)|Out-Null
  $xl.GetType().InvokeMember('CutCopyMode','SetProperty',$null,$xl,@($false))|Out-Null
- Check ($cfg.Range('B15').Value2 -eq $true -and $cfg.Range('B15').NumberFormat -ceq ';;;' -and $cfg.CheckBoxes('chkConservative').Value -eq 1) 'G2:G16 paste keeps B15=TRUE, hidden fmt, checkbox ON'
+ Check ($cfg.Range('B15').Value2 -eq $true -and $cfg.Range('B15').NumberFormat -ceq ';;;' -and $cfg.CheckBoxes('chkConservative').Value -eq 1 -and $cfg.CheckBoxes('chkConservative').LinkedCell -ceq '$B$15') 'G2:G16 paste from OFF restores B15=TRUE, hidden fmt, checkbox ON & linked'
  $m3.Activate()
  Check ($m3.Range('N1').Text -eq '177') "3월 N1 formatted (actual=$($m3.Range('N1').Text))"
  Check ($m3.Range('N5').Text -eq '30:00') "3월 N5 formatted (actual=$($m3.Range('N5').Text))"
@@ -216,11 +219,13 @@ try{
  $m1.Range('E36').Value2='훼손테스트'
  Check ([string]$m1.Range('E36').Formula -ceq '=IF(설정!$B$6="예","휴근","")') '1월!E36 formula immediate rollback'
  Check ($xl.Run('V33LayoutIntact',$m1,1)) '1월 V33LayoutIntact remains True after label edits'
- # Korean text normalization on B15 (미적용 -> FALSE, 적용 -> TRUE)
+ # Korean text normalization on B15 (미적용 -> FALSE, 적용 -> TRUE, invalid -> rollback with checkbox synced)
  $cfg.Range('B15').Value2='미적용'
  Check ($cfg.Range('B15').Value2 -eq $false -and $cfg.CheckBoxes('chkConservative').Value -eq -4146) 'B15 미적용 -> FALSE'
  $cfg.Range('B15').Value2='적용'
  Check ($cfg.Range('B15').Value2 -eq $true -and $cfg.CheckBoxes('chkConservative').Value -eq 1) 'B15 적용 -> TRUE'
+ $cfg.Range('B15').Value2='잘못된값'
+ Check ($cfg.Range('B15').Value2 -eq $true -and $cfg.Range('B15').NumberFormat -ceq ';;;' -and $cfg.CheckBoxes('chkConservative').Value -eq 1) 'B15 invalid value rolls back & keeps checkbox ON'
  $m1.Range('C2:E2,I2,C5:E5,I5').ClearContents()|Out-Null
 
  # Restore 현업 preset F2:F16 -> B1 for Improvement #4 test
