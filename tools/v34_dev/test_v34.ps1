@@ -14,16 +14,16 @@ try{
 
  # 1. Headers, settings structure, buttons, blank E & I across all 12 months
  Check ([string]$cfg.Range('A13').Value2 -ceq '오전초과 기준시각') '설정 A13 label'
- Near $cfg.Range('B13').Value2 (8/24) '설정 B13=08:00'
+ Near $cfg.Range('B13').Value2 (479/1440) '설정 B13=07:59'
  Check ([string]$cfg.Range('A14').Value2 -ceq '오후초과 기준시각') '설정 A14 label'
  Near $cfg.Range('B14').Value2 (19/24) '설정 B14=19:00'
- Check ([string]$cfg.Range('A15').Value2 -ceq '보수적 기준시각') '설정 A15 label'
- Check ($cfg.Range('B15').Value2 -eq $true -and $cfg.Range('B15').NumberFormat -ceq ';;;') '설정 B15=TRUE (hidden behind checkbox)'
- Check ([string]$cfg.Range('F16').Value2 -ceq '적용' -and [string]$cfg.Range('G16').Value2 -ceq '적용') '설정 F16/G16 Korean 적용 label'
- Check ($cfg.CheckBoxes('chkConservative').Value -eq 1 -and $cfg.CheckBoxes('chkConservative').LinkedCell -ceq '$B$15') 'chkConservative checked & linked to $B$15'
- Check ([string]$cfg.Range('B16').Value2 -ceq '정상' -and [string]$cfg.Range('B17').Value2 -ceq '정상' -and [string]$cfg.Range('B18').Value2 -ceq '정상') '설정 B16:B18 정상'
- Check ($cfg.Range('B19').Value2 -eq 2027) '설정 B19=2027'
- Check ($null -ne $cfg.Shapes.Item('btnRegenerate') -and $null -ne $cfg.Shapes.Item('btnImportInsarang') -and $null -ne $cfg.Shapes.Item('chkConservative')) 'buttons & checkbox exist'
+ Near $cfg.Range('F14').Value2 (479/1440) '설정 F14=07:59'
+ Near $cfg.Range('G14').Value2 (479/1440) '설정 G14=07:59'
+ Near $cfg.Range('F15').Value2 (19/24) '설정 F15=19:00'
+ Near $cfg.Range('G15').Value2 (19/24) '설정 G15=19:00'
+ Check ([string]$cfg.Range('B15').Value2 -ceq '정상' -and [string]$cfg.Range('B16').Value2 -ceq '정상' -and [string]$cfg.Range('B17').Value2 -ceq '정상') '설정 B15:B17 정상'
+ Check ($cfg.Range('B18').Value2 -eq 2027) '설정 B18=2027'
+ Check ($null -ne $cfg.Shapes.Item('btnRegenerate') -and $null -ne $cfg.Shapes.Item('btnImportInsarang') -and $cfg.CheckBoxes().Count -eq 0) 'buttons exist and no conservative checkbox'
  Check ($xl.Run("'$($wb.Name)'!V34SelfTestPreviewForm")) 'V34ImportPreviewForm loads, initializes, scrolls, unloads cleanly'
  Check ([string]$led.Range('A2').Value2 -ceq '구내식당(예시)' -and [string]$led.Range('A3').Value2 -ceq '인근식당(예시)' -and $null -eq $led.Range('A4').Value2) '급량 generic sample vendors'
  foreach($m in 1..12){
@@ -45,11 +45,11 @@ try{
    Check ($ic.Interior.Pattern -eq -4142 -and $ic.Style.Name -eq 'Normal') "${m}월 I$r no style/fill bleed"
   }
  }
- Check ($cfg.Range('H10:K16').Borders.Item(9).LineStyle -eq -4142 -and $cfg.Range('H10:K16').Borders.Item(10).LineStyle -eq -4142) '설정 H10:K16 no stray bottom/right border'
- Check ([Math]::Abs([double]$cfg.Rows.Item(59).RowHeight - 23) -lt 0.1) '설정 R59 height=23 matches other section headers'
+ Check ($cfg.Range('H10:K15').Borders.Item(9).LineStyle -eq -4142 -and $cfg.Range('H10:K15').Borders.Item(10).LineStyle -eq -4142) '설정 H10:K15 no stray bottom/right border'
+ Check ([Math]::Abs([double]$cfg.Rows.Item(58).RowHeight - 23) -lt 0.1) '설정 R58 height=23 matches other section headers'
 
  # 2. V33AppearanceDamaged must be False on all canonical input ranges
- foreach($r in 1..15){Check (-not $xl.Run('V33AppearanceDamaged',$cfg,$cfg.Range("B$r"))) "설정!B$r not damaged"}
+ foreach($r in 1..14){Check (-not $xl.Run('V33AppearanceDamaged',$cfg,$cfg.Range("B$r"))) "설정!B$r not damaged"}
  Check (-not $xl.Run('V33AppearanceDamaged',$m1,$m1.Range('B2:E5,I2:L5'))) '1월 inputs not damaged'
  Check (-not $xl.Run('V33AppearanceDamaged',$m2,$m2.Range('B2:E5,I2:L5'))) '2월 inputs not damaged'
 
@@ -83,30 +83,22 @@ try{
  Check ($m1.Range('F36').Value2 -eq 1) 'holiday duty counted'
  $m1.Range('C2:D2').ClearContents()|Out-Null
 
- # 4. Improvement #3: Configurable meal cutoffs (B13/B14) + B15 보수적 기준시각 (±1m) + I 급량조정
+ # 4. Improvement #3: Configurable cutoffs (B13=07:59 / B14=19:00 default) + I 급량조정
  $cfg.Range('B13').Value2=730;$cfg.Range('B14').Value2=2000
  Near $cfg.Range('B13').Value2 (7.5/24) 'B13 730->07:30'
  Near $cfg.Range('B14').Value2 (20/24) 'B14 2000->20:00'
  $cfg.Range('B13').Value2=2030;Near $cfg.Range('B13').Value2 (7.5/24) 'B13>B14 rejected'
+ $m1.Range('C5').Value2=731;$m1.Range('D5').Value2=1959
+ Check ($m1.Range('G5').Value2 -eq 0 -and $m1.Range('H5').Value2 -eq 0) '07:31~19:59 with 07:30/20:00 cutoffs => 0 meals'
  $m1.Range('C5').Value2=730;$m1.Range('D5').Value2=2000
- Check ($m1.Range('G5').Value2 -eq 0 -and $m1.Range('H5').Value2 -eq 0) 'B15=TRUE: 07:30~20:00 with 07:30/20:00 cutoffs => 0 meals (needs 07:29/20:01)'
- $m1.Range('C5').Value2=729;$m1.Range('D5').Value2=2001
- Check ($m1.Range('G5').Value2 -eq 1 -and $m1.Range('H5').Value2 -eq 1) 'B15=TRUE: 07:29~20:01 with 07:30/20:00 cutoffs => 2 meals'
- $cfg.Range('B13').Value2=800;$cfg.Range('B14').Value2=1900
- $m1.Range('C5').Value2=800;$m1.Range('D5').Value2=1900
- Check ($m1.Range('G5').Value2 -eq 0 -and $m1.Range('H5').Value2 -eq 0) 'B15=TRUE: 08:00~19:00 => 0 meals (conservative 07:59/19:01)'
- $m1.Range('C5').Value2=759;$m1.Range('D5').Value2=1901
- Check ($m1.Range('G5').Value2 -eq 1 -and $m1.Range('H5').Value2 -eq 1) 'B15=TRUE: 07:59~19:01 => 2 meals'
- # Toggle checkbox OFF (B15=FALSE) -> exact 08:00/19:00 meals restored
- $cfg.Range('B15').Value2=$false
- Check ($cfg.CheckBoxes('chkConservative').Value -eq -4146) 'B15=FALSE syncs chkConservative unchecked'
- $m1.Range('C5').Value2=800;$m1.Range('D5').Value2=1900
- Check ($m1.Range('G5').Value2 -eq 1 -and $m1.Range('H5').Value2 -eq 1) 'B15=FALSE: 08:00~19:00 => 2 meals'
- # Restore B15=TRUE and set 07:59~19:30 for I 급량조정 dropdown tests
- $cfg.Range('B15').Value2=$true
- Check ($cfg.CheckBoxes('chkConservative').Value -eq 1) 'B15=TRUE syncs chkConservative checked'
+ Check ($m1.Range('G5').Value2 -eq 1 -and $m1.Range('H5').Value2 -eq 1) '07:30~20:00 with 07:30/20:00 cutoffs => 2 meals'
+ $cfg.Range('B13').Value2=759;$cfg.Range('B14').Value2=1900
+ $m1.Range('C5').Value2=800;$m1.Range('D5').Value2=1859
+ Check ($m1.Range('G5').Value2 -eq 0 -and $m1.Range('H5').Value2 -eq 0) 'default 07:59/19:00: 08:00~18:59 => 0 meals'
+ $m1.Range('C5').Value2=759;$m1.Range('D5').Value2=1900
+ Check ($m1.Range('G5').Value2 -eq 1 -and $m1.Range('H5').Value2 -eq 1) 'default 07:59/19:00: 07:59~19:00 => 2 meals'
  $m1.Range('C5').Value2=759;$m1.Range('D5').Value2=1930
- Check ($m1.Range('G5').Value2 -eq 1 -and $m1.Range('H5').Value2 -eq 1) 'B15=TRUE: 07:59~19:30 => 2 meals'
+ Check ($m1.Range('G5').Value2 -eq 1 -and $m1.Range('H5').Value2 -eq 1) 'default 07:59/19:00: 07:59~19:30 => 2 meals'
 
  # I 급량조정 dropdown overrides & rollback
  $m1.Range('I5').Value2='오후제외'
@@ -132,53 +124,54 @@ try{
  Near $led.Range('O2').Value2 9000 'shifted K/L -> 급량!O2=9000'
  $m1.Range('K5:L5').ClearContents()|Out-Null
 
- # Non-field preset paste G2:G16 -> B1 starting from UNCHECKED B15=FALSE + immediate 3월 M1:N9 formatting + B15 checkbox sync
+ # Non-field preset paste G2:G15 -> B1 + immediate 3월 M1:N9 formatting
  $cfg.Activate()
- $cfg.CheckBoxes('chkConservative').Value=-4146
- $xl.Run("'$($wb.Name)'!V34OnConservativeToggle")|Out-Null
- Check ($cfg.Range('B15').Value2 -eq $false -and $cfg.CheckBoxes('chkConservative').Value -eq -4146) 'pre-paste B15=FALSE & checkbox OFF'
- $cfg.Range('G2:G16').Copy()|Out-Null
+ $cfg.Range('G2:G15').Copy()|Out-Null
  $cfg.Range('B1').PasteSpecial(-4104)|Out-Null
  $xl.GetType().InvokeMember('CutCopyMode','SetProperty',$null,$xl,@($false))|Out-Null
- Check ($cfg.Range('B15').Value2 -eq $true -and $cfg.Range('B15').NumberFormat -ceq ';;;' -and $cfg.CheckBoxes('chkConservative').Value -eq 1 -and $cfg.CheckBoxes('chkConservative').LinkedCell -ceq '$B$15') 'G2:G16 paste from OFF restores B15=TRUE, hidden fmt, checkbox ON & linked'
+ Near $cfg.Range('B13').Value2 (479/1440) 'G2:G15 paste sets B13=07:59'
+ Near $cfg.Range('B14').Value2 (19/24) 'G2:G15 paste sets B14=19:00'
  $m3.Activate()
  Check ($m3.Range('N1').Text -eq '177') "3월 N1 formatted (actual=$($m3.Range('N1').Text))"
  Check ($m3.Range('N5').Text -eq '30:00') "3월 N5 formatted (actual=$($m3.Range('N5').Text))"
  Check ($m3.Range('N9').Text -eq '10:00') "3월 N9 formatted (actual=$($m3.Range('N9').Text))"
- # Non-field with B15=TRUE (conservative 07:59/19:01):
- # 08:00~19:30 -> AM 08:00 NOT <= 07:59 => AM excluded, PM 90m-60m = 0:30, G=0, H=1
+ # Non-field with default 07:59 / 19:00:
+ # 08:00~19:30 -> AM 08:00 > 07:59 => AM excluded, PM 90m-60m = 0:30, G=0, H=1
  $m1.Range('C5').Value2=800;$m1.Range('D5').Value2=1930
- Near $m1.Range('F5').Value2 (0.5/24) '비현업 B15=TRUE 800~1930 => 0:30 (AM 08:00 excluded)'
- Check ($m1.Range('G5').Value2 -eq 0 -and $m1.Range('H5').Value2 -eq 1) '비현업 B15=TRUE 800~1930 => G=0, H=1'
+ Near $m1.Range('F5').Value2 (0.5/24) '비현업 07:59/19:00: 800~1930 => 0:30 (AM 08:00 excluded)'
+ Check ($m1.Range('G5').Value2 -eq 0 -and $m1.Range('H5').Value2 -eq 1) '비현업 07:59/19:00: 800~1930 => G=0, H=1'
+ # 07:59~18:30 -> AM 61m + PM 30m - 60m = 0:31, G=1, H=0
+ $m1.Range('C5').Value2=759;$m1.Range('D5').Value2=1830
+ Near $m1.Range('F5').Value2 (31/1440) '비현업 07:59/19:00: 759~1830 => 0:31'
+ Check ($m1.Range('G5').Value2 -eq 1 -and $m1.Range('H5').Value2 -eq 0) '비현업 07:59/19:00: 759~1830 => G=1, H=0'
  # 07:59~19:30 -> AM 61m + PM 90m - 60m = 1:31, G=1, H=1
- $m1.Range('C5').Value2=759
- Near $m1.Range('F5').Value2 (91/1440) '비현업 B15=TRUE 759~1930 => 1:31'
- Check ($m1.Range('G5').Value2 -eq 1 -and $m1.Range('H5').Value2 -eq 1) '비현업 B15=TRUE 759~1930 => G=1, H=1'
- # 09:00~19:00 vs 09:00~19:01 with B15=TRUE
- $m1.Range('C5').Value2=900;$m1.Range('D5').Value2=1900
- Near $m1.Range('F5').Value2 0 '비현업 B15=TRUE 900~1900 => 0:00'
- Check ($m1.Range('G5').Value2 -eq 0 -and $m1.Range('H5').Value2 -eq 0) '비현업 B15=TRUE 900~1900 => G=0, H=0'
+ $m1.Range('D5').Value2=1930
+ Near $m1.Range('F5').Value2 (91/1440) '비현업 07:59/19:00: 759~1930 => 1:31'
+ Check ($m1.Range('G5').Value2 -eq 1 -and $m1.Range('H5').Value2 -eq 1) '비현업 07:59/19:00: 759~1930 => G=1, H=1'
+ # 09:00~18:59 vs 09:00~19:00 vs 09:00~19:01 with default 19:00
+ $m1.Range('C5').Value2=900;$m1.Range('D5').Value2=1859
+ Near $m1.Range('F5').Value2 0 '비현업 07:59/19:00: 900~1859 => 0:00'
+ Check ($m1.Range('G5').Value2 -eq 0 -and $m1.Range('H5').Value2 -eq 0) '비현업 07:59/19:00: 900~1859 => G=0, H=0'
+ $m1.Range('D5').Value2=1900
+ Near $m1.Range('F5').Value2 0 '비현업 07:59/19:00: 900~1900 => 0:00 (60m-60m)'
+ Check ($m1.Range('G5').Value2 -eq 0 -and $m1.Range('H5').Value2 -eq 1) '비현업 07:59/19:00: 900~1900 => G=0, H=1'
  $m1.Range('D5').Value2=1901
- Near $m1.Range('F5').Value2 (1/1440) '비현업 B15=TRUE 900~1901 => 0:01'
- Check ($m1.Range('G5').Value2 -eq 0 -and $m1.Range('H5').Value2 -eq 1) '비현업 B15=TRUE 900~1901 => G=0, H=1'
- # Non-field with B15=FALSE (exact 08:00/19:00): 08:00~19:30 + I=오후제외 => F=1:30, G=1, H=0, F33=11:30
- $cfg.Range('B15').Value2=$false
+ Near $m1.Range('F5').Value2 (1/1440) '비현업 07:59/19:00: 900~1901 => 0:01'
+ Check ($m1.Range('G5').Value2 -eq 0 -and $m1.Range('H5').Value2 -eq 1) '비현업 07:59/19:00: 900~1901 => G=0, H=1'
+ # User can customize B13=08:00 if desired: 08:00~19:30 + I=오후제외 => F=1:30, G=1, H=0, F33=11:30
+ $cfg.Range('B13').Value2=800
  $m1.Range('C5').Value2=800;$m1.Range('D5').Value2=1930;$m1.Range('I5').Value2='오후제외'
- Near $m1.Range('F5').Value2 (1.5/24) '비현업 B15=FALSE 800~1930 => 1:30'
- Check ($m1.Range('G5').Value2 -eq 1 -and $m1.Range('H5').Value2 -eq 0) '비현업 B15=FALSE 800~1930 I=오후제외 => G=1, H=0'
+ Near $m1.Range('F5').Value2 (1.5/24) '비현업 B13=08:00 800~1930 => 1:30'
+ Check ($m1.Range('G5').Value2 -eq 1 -and $m1.Range('H5').Value2 -eq 0) '비현업 B13=08:00 800~1930 I=오후제외 => G=1, H=0'
  Near $m1.Range('F33').Value2 (11.5/24) '비현업 monthly raw=11:30'
- # Custom B13=07:30, B14=19:30 governs non-field OT both when B15=FALSE (07:30/19:30) and B15=TRUE (07:29/19:31)
+ # Custom B13=07:30, B14=19:30 governs non-field OT
  $m1.Range('I5').ClearContents()|Out-Null
  $cfg.Range('B13').Value2=730;$cfg.Range('B14').Value2=1930
  $m1.Range('C5').Value2=731;$m1.Range('D5').Value2=1929
- Near $m1.Range('F5').Value2 0 '비현업 B15=FALSE B13=07:30 B14=19:30 on 07:31~19:29 => 0:00'
+ Near $m1.Range('F5').Value2 0 '비현업 B13=07:30 B14=19:30 on 07:31~19:29 => 0:00'
  $m1.Range('C5').Value2=730;$m1.Range('D5').Value2=1930
- Near $m1.Range('F5').Value2 (2/24) '비현업 B15=FALSE B13=07:30 B14=19:30 on 07:30~19:30 => 2:00 (90+90-60)'
- $cfg.Range('B15').Value2=$true
- Near $m1.Range('F5').Value2 0 '비현업 B15=TRUE B13=07:30 B14=19:30 on 07:30~19:30 => 0:00 (needs 07:29/19:31)'
- $m1.Range('C5').Value2=729;$m1.Range('D5').Value2=1931
- Near $m1.Range('F5').Value2 (122/1440) '비현업 B15=TRUE B13=07:30 B14=19:30 on 07:29~19:31 => 2:02'
- $cfg.Range('B13').Value2=800;$cfg.Range('B14').Value2=1900;$cfg.Range('B15').Value2=$false
+ Near $m1.Range('F5').Value2 (2/24) '비현업 B13=07:30 B14=19:30 on 07:30~19:30 => 2:00 (90+90-60)'
+ $cfg.Range('B13').Value2=759;$cfg.Range('B14').Value2=1900
  # Holiday B6=아니오: I dropdown allows ONLY 모두제외 (rejects 오전제외/오후제외)
  Check ($m1.Range('I2').Validation.Formula1 -ceq '모두제외') 'holiday 1월!I2 DV is 모두제외 only'
  Check ($m1.Range('I5').Validation.Formula1 -ceq '오전제외,오후제외,모두제외') 'weekday 1월!I5 DV has 3 options'
@@ -220,21 +213,15 @@ try{
  $m1.Range('E36').Value2='훼손테스트'
  Check ([string]$m1.Range('E36').Formula -ceq '=IF(설정!$B$6="예","휴근","")') '1월!E36 formula immediate rollback'
  Check ($xl.Run('V33LayoutIntact',$m1,1)) '1월 V33LayoutIntact remains True after label edits'
- # Korean text normalization on B15 (미적용 -> FALSE, 적용 -> TRUE, invalid -> rollback with checkbox synced)
- $cfg.Range('B15').Value2='미적용'
- Check ($cfg.Range('B15').Value2 -eq $false -and $cfg.CheckBoxes('chkConservative').Value -eq -4146) 'B15 미적용 -> FALSE'
- $cfg.Range('B15').Value2='적용'
- Check ($cfg.Range('B15').Value2 -eq $true -and $cfg.CheckBoxes('chkConservative').Value -eq 1) 'B15 적용 -> TRUE'
- $cfg.Range('B15').Value2='잘못된값'
- Check ($cfg.Range('B15').Value2 -eq $true -and $cfg.Range('B15').NumberFormat -ceq ';;;' -and $cfg.CheckBoxes('chkConservative').Value -eq 1) 'B15 invalid value rolls back & keeps checkbox ON'
  $m1.Range('C2:E2,I2,C5:E5,I5').ClearContents()|Out-Null
 
- # Restore 현업 preset F2:F16 -> B1 for Improvement #4 test
+ # Restore 현업 preset F2:F15 -> B1 for Improvement #4 test
  $cfg.Activate()
- $cfg.Range('F2:F16').Copy()|Out-Null
+ $cfg.Range('F2:F15').Copy()|Out-Null
  $cfg.Range('B1').PasteSpecial(-4104)|Out-Null
  $xl.GetType().InvokeMember('CutCopyMode','SetProperty',$null,$xl,@($false))|Out-Null
- Check ($cfg.Range('B15').Value2 -eq $true -and $cfg.CheckBoxes('chkConservative').Value -eq 1) 'F2:F16 paste restores B15=TRUE'
+ Near $cfg.Range('B13').Value2 (479/1440) 'F2:F15 paste restores B13=07:59'
+ Near $cfg.Range('B14').Value2 (19/24) 'F2:F15 paste restores B14=19:00'
 
  # 5. Improvement #4: Insarang preview (18+ rows no truncation), status allowlist, E converted overwrite, future plan untouched
  $tmpIns=Join-Path ([IO.Path]::GetTempPath()) ("insarang_synth_" + [Guid]::NewGuid().ToString('N') + ".xlsx")
@@ -359,13 +346,13 @@ try{
  $m9=$wb.Worksheets.Item('9월')
  $xl.Run("'$($wb.Name)'!V34ImportInsarangCore",$tmpNf,'','overwrite',$true,$true,$false)|Out-Null
  Check ($null -eq $m9.Range('E2').Value2) '비현업 평일 제외60 -> E blank (no double deduction)'
- Near $m9.Range('F2').Value2 (0.5/24) '비현업 B15=TRUE 평일 08:00~19:30 제외60 -> F=0:30 (AM 08:00 conservative)'
+ Near $m9.Range('F2').Value2 (0.5/24) '비현업 기본(07:59) 평일 08:00~19:30 제외60 -> F=0:30 (AM 08:00 excluded)'
  Near $m9.Range('E3').Value2 (30/1440) '비현업 평일 제외90 -> E=00:30'
- Near $m9.Range('F3').Value2 (0.5/24) '비현업 B15=TRUE 평일 08:00~20:00 제외90 -> F=0:30'
- $cfg.Range('B15').Value2=$false
- Near $m9.Range('F2').Value2 (1.5/24) '비현업 B15=FALSE 평일 08:00~19:30 제외60 -> F=1:30'
- Near $m9.Range('F3').Value2 (1.5/24) '비현업 B15=FALSE 평일 08:00~20:00 제외90 -> F=1:30'
- $cfg.Range('B15').Value2=$true
+ Near $m9.Range('F3').Value2 (0.5/24) '비현업 기본(07:59) 평일 08:00~20:00 제외90 -> F=0:30'
+ $cfg.Range('B13').Value2=800
+ Near $m9.Range('F2').Value2 (1.5/24) '비현업 B13=08:00 평일 08:00~19:30 제외60 -> F=1:30'
+ Near $m9.Range('F3').Value2 (1.5/24) '비현업 B13=08:00 평일 08:00~20:00 제외90 -> F=1:30'
+ $cfg.Range('B13').Value2=759
  Near $m9.Range('E5').Value2 (1/24) '비현업 휴일 제외60 -> E=01:00 (not minus 60)'
  Near $m9.Range('F5').Value2 (5/24) '비현업 휴일 09:00~15:00 제외60 -> F=5:00'
  Remove-Item -LiteralPath $tmpNf -Force -ErrorAction SilentlyContinue
@@ -401,12 +388,12 @@ try{
  Near $m4.Range('C2').Value2 (6/24) 'Redo 1 restores C2=06:00'
  $xl.Run("'$($wb.Name)'!V34RedoLast")|Out-Null
  Near $m4.Range('D2').Value2 (20/24) 'Redo 2 restores D2=20:00'
- # Settings & checkbox Undo/Redo
- $cfg.Range('B15').Value2=$false
+ # Settings Undo/Redo (B13 07:59 -> 08:00 -> Undo -> Redo -> Undo)
+ $cfg.Range('B13').Value2=800
  $xl.Run("'$($wb.Name)'!V34UndoLast")|Out-Null
- Check ($cfg.Range('B15').Value2 -eq $true -and $cfg.CheckBoxes('chkConservative').Value -eq 1) 'Undo restores B15=TRUE & checkbox'
+ Near $cfg.Range('B13').Value2 (479/1440) 'Undo restores B13=07:59'
  $xl.Run("'$($wb.Name)'!V34RedoLast")|Out-Null
- Check ($cfg.Range('B15').Value2 -eq $false -and $cfg.CheckBoxes('chkConservative').Value -eq -4146) 'Redo restores B15=FALSE & checkbox'
+ Near $cfg.Range('B13').Value2 (8/24) 'Redo restores B13=08:00'
  $xl.Run("'$($wb.Name)'!V34UndoLast")|Out-Null
  # Ledger fast edit Undo/Redo
  $led.Range('C2').Value2=30000
@@ -438,21 +425,20 @@ try{
  # 2028-01-01 is Saturday (휴일), 2028-01-03 is Monday (평일) -> I DV synced to 2028 calendar!
  Check ([string]$m1.Range('B2').Value2 -ceq '휴일' -and $m1.Range('I2').Validation.Formula1 -ceq '모두제외') '2028 1/1 holiday I2 DV=모두제외'
  Check ([string]$m1.Range('B4').Value2 -ceq '평일' -and $m1.Range('I4').Validation.Formula1 -ceq '오전제외,오후제외,모두제외') '2028 1/3 weekday I4 DV=3 options'
- Near $cfg.Range('B13').Value2 (8/24) '2028 reset preserved B13'
- Near $cfg.Range('B14').Value2 (19/24) '2028 reset preserved B14'
- Check ($cfg.Range('B15').Value2 -eq $true -and $cfg.CheckBoxes('chkConservative').Value -eq 1) '2028 reset preserved B15=TRUE'
+ Near $cfg.Range('B13').Value2 (479/1440) '2028 reset preserved B13=07:59'
+ Near $cfg.Range('B14').Value2 (19/24) '2028 reset preserved B14=19:00'
  $m2.Range('C30').Value2=600;$m2.Range('D30').Value2=2000;$m2.Range('I30').Value2='오후제외'
  Near $m2.Range('F30').Value2 (4/24) '2028 2/29 F30=4:00'
  Check ($m2.Range('G30').Value2 -eq 1 -and $m2.Range('H30').Value2 -eq 0) '2028 2/29 I30=오후제외'
 
- # 7. Zero text clipping across all non-empty cells in 설정!A1:K60 + verify updated H4/H10/E57/E59
- Check ([string]$cfg.Range('H4').Value2 -like '*F2:F16*' -and [string]$cfg.Range('H10').Value2 -like '*B16:B18*' -and [string]$cfg.Range('H10').Value2 -like '*B19*') '설정 H4/H10 updated to v3.4 cells'
- Check ([string]$cfg.Range('E57').Value2 -like '*날짜 정렬*' -and [string]$cfg.Range('E59').Value2 -ceq '8. 인사랑 가져오기') '설정 E57 restored & E59 section 8 added'
- Check ([string]$cfg.Range('E36').Value2 -like '*기본 1시간 공제 없이*' -and [string]$cfg.Range('E36').Value2 -like '*모두제외*') '설정 E36 holiday deduction & 모두제외 note'
- Check ([string]$cfg.Range('F30').Value2 -like '*휴일은 모두제외*') '설정 F30 holiday 모두제외 note'
+ # 7. Zero text clipping across all non-empty cells in 설정!A1:K59 + verify updated H4/H10/E56/E58
+ Check ([string]$cfg.Range('H4').Value2 -like '*F2:F15*' -and [string]$cfg.Range('H10').Value2 -like '*B15:B17*' -and [string]$cfg.Range('H10').Value2 -like '*B18*') '설정 H4/H10 updated to simplified v3.4 cells'
+ Check ([string]$cfg.Range('E56').Value2 -like '*날짜 정렬*' -and [string]$cfg.Range('E58').Value2 -ceq '8. 인사랑 가져오기') '설정 E56 restored & E58 section 8 added'
+ Check ([string]$cfg.Range('E35').Value2 -like '*기본 1시간 공제 없이*' -and [string]$cfg.Range('E35').Value2 -like '*모두제외*') '설정 E35 holiday deduction & 모두제외 note'
+ Check ([string]$cfg.Range('F29').Value2 -like '*휴일은 모두제외*') '설정 F29 holiday 모두제외 note'
  $probe=$xl.Workbooks.Add();$scratch=$probe.Worksheets.Item(1)
  $seen=New-Object 'System.Collections.Generic.HashSet[string]'
- for($row=1;$row -le 60;$row++){
+ for($row=1;$row -le 59;$row++){
   for($col=1;$col -le 11;$col++){
    $cell=$cfg.Cells.Item($row,$col).MergeArea.Cells.Item(1,1)
    $addr=$cell.Address($false,$false)

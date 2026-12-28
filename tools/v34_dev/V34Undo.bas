@@ -2,7 +2,7 @@ Option Explicit
 
 '==============================================================================
 ' v3.4 Multi-step Undo (Ctrl+Z) & Redo (Ctrl+Y) Manager
-' - Supports up to 50 steps across 1~12월 edits, 설정!B1:B15, 급량 fast edits,
+' - Supports up to 50 steps across 1~12월 edits, 설정!B1:B14, 급량 fast edits,
 '   and batch 인사랑 가져오기 (entire import undone/redone in one Ctrl+Z/Ctrl+Y).
 ' - Scopes Ctrl+Z / Ctrl+Y strictly to ThisWorkbook via Activate/Deactivate/Close
 '   so other open Excel workbooks keep their native Undo/Redo untouched.
@@ -100,7 +100,7 @@ Public Sub V34PushMonthUndo(ByVal sheetName As String, ByVal cellsArr As Variant
     V34PushEntry "month", sheetName & " 입력", Array(sheetName, cellsArr, hasColB)
 End Sub
 
-' Settings edit entry: beforeArr / afterArr are 15x1 typed snapshots of B1:B15
+' Settings edit entry: beforeArr / afterArr are 14x1 typed snapshots of B1:B14
 Public Sub V34PushSettingsUndo(ByVal beforeArr As Variant, ByVal afterArr As Variant, ByVal switchesChanged As Boolean)
     V34PushEntry "settings", "설정 변경", Array(beforeArr, afterArr, switchesChanged)
 End Sub
@@ -206,9 +206,7 @@ Private Sub V34ApplyUndoEntry(ByVal entry As Variant, ByVal isUndo As Boolean)
             Dim arr As Variant, swChanged As Boolean
             If isUndo Then arr = payload(0) Else arr = payload(1)
             swChanged = CBool(payload(2))
-            cfg.Range("B1:B15").Formula = arr
-            cfg.Range("B15").NumberFormat = ";;;"
-            V34SyncConservativeCheckbox cfg
+            cfg.Range("B1:B14").Formula = arr
             ThisWorkbook.V33CaptureSettings
             If swChanged Then V33FormatCompactSummaries
 
