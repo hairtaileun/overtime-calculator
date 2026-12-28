@@ -208,6 +208,7 @@ Private Sub V34ApplyUndoEntry(ByVal entry As Variant, ByVal isUndo As Boolean)
             swChanged = CBool(payload(2))
             cfg.Range("B1:B15").Formula = arr
             cfg.Range("B15").NumberFormat = ";;;"
+            V34SyncConservativeCheckbox cfg
             ThisWorkbook.V33CaptureSettings
             If swChanged Then V33FormatCompactSummaries
 
